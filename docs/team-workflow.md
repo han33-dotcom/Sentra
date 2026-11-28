@@ -37,9 +37,13 @@ and repository documentation.
 1. Create a Team task with assignee, observable Acceptance criteria checkboxes,
    priority and due date. Add it to the Project.
 2. Start a focused branch from current `develop` and load AGENTS.md. Keep one writer.
-3. Implement scope and run the project checks. Open a PR into `develop` using
+   Start the task by pushing the branch and opening a **draft** PR into `develop` using
    `Project: Sentra`, one `Task URL:` and any `Additional Task URL:` declarations.
-   Titles list every SEN ID in declaration order. Include what/why, tests and limits.
+   Titles list every SEN ID in declaration order. The board sync assigns each declared
+   task to the PR author when it has no assignee (manual assignments are kept) and sets
+   it to In progress.
+3. Implement scope and run the project checks. Mark the PR ready for review when done
+   (In review). Include what/why, tests and limits.
 4. Use Related to references. The implementation agent owns acceptance and issue closure.
 5. The author/agent keeps branch ownership after opening the PR. Self-review the
    latest diff, fix findings and verify behavior. Record commit-specific results.

@@ -86,6 +86,11 @@ class GitHubClient:
     def issue(self, number):
         return self._rest(f"/issues/{number}")
 
+    def add_assignees(self, number, logins):
+        # Adding an existing assignee is a no-op on GitHub, so a retry cannot duplicate it.
+        return self._call(f"https://api.github.com/repos/{self.repo}/issues/{number}/assignees",
+                          self.token, {"assignees": list(logins)}, method="POST")
+
     def project(self, project_id):
         data = self._graph("""query($id:ID!){node(id:$id){...on ProjectV2{
             owner{...on User{login} ...on Organization{login}}

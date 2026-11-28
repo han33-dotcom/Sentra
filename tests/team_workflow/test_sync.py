@@ -177,3 +177,68 @@ class ClientItemTests(unittest.TestCase):
         node["node"]["projectItems"]["nodes"].append(dict(node["node"]["projectItems"]["nodes"][0], isArchived=False))
         with self.assertRaises(ValueError):
             client.item("issue", "project")
+
+
+class AssignmentTests(unittest.TestCase):
+    def client(self, assignees=(), state="open", pulls=None):
+        client = FixtureClient()
+        client.assigned = []
+        client.add_assignees = lambda number, logins: client.assigned.append((number, list(logins)))
+        client.issue = lambda n: {"number": n, "node_id": f"issue-{n}", "state": state, "assignees": list(assignees),
+                                  "html_url": f"https://github.com/han33-dotcom/TechScout/issues/{n}"}
+        if pulls is not None:
+            client.pulls = pulls
+        return client
+
+    def pull(self, number, author="han33-dotcom", state="open", draft=True, merged_at=None, tasks=(6,)):
+        body = "Project: TechScout\nTask URL: https://github.com/han33-dotcom/TechScout/issues/%d\n" % tasks[0]
+        body += "".join("Additional Task URL: https://github.com/han33-dotcom/TechScout/issues/%d\n" % t for t in tasks[1:])
+        return {"number": number, "state": state, "draft": draft, "merged_at": merged_at,
+                "user": {"login": author}, "base": {"ref": "main"}, "body": body}
+
+    def test_draft_pr_assigns_its_author_and_sets_in_progress(self):
+        client = self.client(pulls=[self.pull(5)])
+        result = synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)
+        self.assertEqual(client.assigned, [(6, ["han33-dotcom"])])
+        self.assertEqual((result[0]["assign"], result[0]["status"]), ("han33-dotcom", "In progress"))
+
+    def test_dry_run_reports_but_does_not_assign(self):
+        client = self.client(pulls=[self.pull(5)])
+        result = synchronize("han33-dotcom/TechScout", "project", client, dry_run=True)
+        self.assertEqual((client.assigned, result[0]["assign"]), ([], "han33-dotcom"))
+
+    def test_existing_assignee_is_kept(self):
+        client = self.client(assignees=[{"login": "MohamadNasrallah"}], pulls=[self.pull(5)])
+        result = synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)
+        self.assertEqual(client.assigned, [])
+        self.assertNotIn("assign", result[0])
+
+    def test_closed_task_is_not_assigned(self):
+        client = self.client(state="closed", pulls=[self.pull(5, state="closed", draft=False, merged_at="2026-11-28")])
+        synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)
+        self.assertEqual(client.assigned, [])
+
+    def test_multi_task_pr_assigns_every_declared_task(self):
+        # Multi-task declarations are a Sentra feature; integration branch is develop.
+        body = ("Project: Sentra\nTask URL: https://github.com/han33-dotcom/Sentra/issues/6\n"
+                "Additional Task URL: https://github.com/han33-dotcom/Sentra/issues/7\n")
+        pull = dict(self.pull(5), base={"ref": "develop"}, body=body)
+        client = self.client(pulls=[pull])
+        client.issue = lambda n: {"number": n, "node_id": f"issue-{n}", "state": "open", "assignees": [],
+                                  "html_url": f"https://github.com/han33-dotcom/Sentra/issues/{n}"}
+        original = client.project
+        client.project = lambda pid: dict(original(pid), repositories=["han33-dotcom/Sentra"])
+        synchronize("han33-dotcom/Sentra", "project", client, dry_run=False)
+        self.assertEqual(sorted(client.assigned), [(6, ["han33-dotcom"]), (7, ["han33-dotcom"])])
+
+    def test_first_live_pr_wins_and_abandoned_prs_do_not_count(self):
+        pulls = [self.pull(3, author="Ahmad860187", state="closed", draft=False),  # abandoned
+                 self.pull(5, author="MohamadNasrallah"), self.pull(8)]
+        client = self.client(pulls=pulls)
+        synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)
+        self.assertEqual(client.assigned, [(6, ["MohamadNasrallah"])])
+
+    def test_outside_author_is_never_assigned(self):
+        client = self.client(pulls=[self.pull(5, author="outside-contributor")])
+        self.assertEqual(synchronize("han33-dotcom/TechScout", "project", client, dry_run=False), [])
+        self.assertEqual(client.assigned, [])

@@ -10,8 +10,11 @@ API-key service or `local-acceptance` status is required.
 
 1. Read the task and its Acceptance criteria checklist. Start a focused branch
    from current develop; preserve other work and keep one writer on the branch.
-2. Implement and test. Open a PR into develop with the task declarations and title
-   format in CONTRIBUTING.md. Opening a PR does not transfer branch ownership.
+   Open a draft PR into develop with the task declarations and title format in
+   CONTRIBUTING.md straight away: the board sync assigns the task to the PR author
+   and sets In progress.
+2. Implement and test, then mark the PR ready for review (In review). Opening a PR
+   does not transfer branch ownership.
 3. Before merging, self-review the latest diff against the task and AGENTS.md:
    correctness, regressions, access, data handling and changed contracts. Fix
    demonstrated problems. Record the reviewed commit, findings/fixes and acceptance
