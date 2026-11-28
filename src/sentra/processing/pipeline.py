@@ -213,7 +213,7 @@ CORE_RULES = ('sleep', 'rhr', 'hrv')
 LEVELS = ('green', 'amber', 'red', 'insufficient')
 # Bump when assessment rules or their meaning change: a board built under another version is
 # rebuilt from existing data on the next refresh, even when no new collection has arrived.
-ASSESSMENT_VERSION = 'assessment-v1'
+ASSESSMENT_VERSION = 'assessment-v2'  # v2: WHOOP recovery on the wake day of its sleep (#191)
 # Provider -> device label shared by every consumer. Readings from different devices are never pooled.
 DEVICES = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
 

@@ -98,13 +98,48 @@ def google_sleep(m):
     return pd.DataFrame(out, columns=COLUMNS)
 
 
+def whoop_recovery_wake(m):
+    """(participant, recovery record_key) -> end of the sleep the recovery names, in epoch seconds.
+
+    A WHOOP recovery has no timestamps of its own and names its sleep through `/sleep_id`
+    (WHOOP v2). Dating it by that sleep's end puts its resting HR and HRV on the same wake day
+    as the night's sleep, whatever the cycle boundaries are. When two recoveries name sleeps that
+    end on the same Beirut day, only the one with the longest sleep is placed, so no value
+    replaces another silently. A recovery without a known sleep is not placed (never guessed)."""
+    whoop = m[m.provider.astype(str) == 'whoop']
+    links = whoop[(whoop.dataset.astype(str) == 'recovery') & (whoop.metric.astype(str) == '/sleep_id')]
+    sleeps = whoop[whoop.dataset.astype(str) == 'sleep'].dropna(subset=['ts', 'end_ts'])
+    if links.empty or sleeps.empty:
+        return {}
+    spans = {(str(p), str(k)): (float(e), float(e) - float(s)) for p, k, s, e in
+             zip(sleeps.participant, sleeps.record_key, sleeps.ts, sleeps.end_ts)}
+    best = {}
+    for pid, key, vendor in zip(links.participant.astype(str), links.record_key.astype(str), links.vendor_value):
+        sleep_id = _vendor(vendor)
+        if isinstance(sleep_id, bool) or not isinstance(sleep_id, (str, int)):
+            continue
+        span = spans.get((pid, str(sleep_id)))
+        if span is None:
+            continue
+        day = local(pd.Series([span[0]])).iloc[0].normalize()
+        if (pid, day) not in best or span[1] > best[(pid, day)][2]:
+            best[(pid, day)] = (key, span[0], span[1])
+    return {(pid, key): end for (pid, _), (key, end, _) in best.items()}
+
+
 def from_measurements(m):
     """Map a measurements-tier frame onto canonical observations; unmapped rows are dropped."""
     if m.empty:
         return pd.DataFrame(columns=COLUMNS)
+    wake = whoop_recovery_wake(m)  # needs the non-numeric /sleep_id rows, so before the value filter
     m = m[m['value'].notna()].copy()
     for column in ('provider', 'dataset', 'metric'):
         m[column] = m[column].astype(str)
+    recovery = (m.provider == 'whoop') & (m.dataset == 'recovery')
+    if recovery.any():
+        m['end_ts'] = m['end_ts'].astype('float64')  # epoch seconds; an unplaced recovery becomes NaN
+        m.loc[recovery, 'end_ts'] = [wake.get((str(p), str(k)), float('nan')) for p, k in
+                                     zip(m.participant[recovery], m.record_key[recovery])]
     keys = list(zip(m.provider, m.dataset, m.metric))
     asleep = m[(m.provider == 'whoop') & (m.dataset == 'sleep') & m.metric.isin(WHOOP_ASLEEP_PARTS)]
     target = [MAPPING.get(k) for k in keys]

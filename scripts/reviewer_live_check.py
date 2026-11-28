@@ -59,11 +59,12 @@ def _local(column):
     return f"to_char({column} at time zone 'Asia/Beirut','YYYY-MM-DD')"
 
 
-def day_sql():
+def day_sql(source='audit.measurements'):
     """SQL for the Asia/Beirut day a reading belongs to (docs/processing.md), or NULL when it cannot be placed.
 
-    Mapped datasets use processing's basis: sleep by its wake day (interval end), WHOOP cycles and
-    recoveries by cycle start, vendor daily values by their civil date (kept civil, never converted),
+    Mapped datasets use processing's basis: sleep by its wake day (interval end), WHOOP cycles by
+    cycle start, WHOOP recoveries by the wake day of the sleep they name through `/sleep_id`
+    (NULL when that sleep is absent), vendor daily values by their civil date (kept civil, never converted),
     intraday points and minute rollups by their own time. Other datasets use their civil date, then
     point time, then interval start. Unknown days stay NULL and are excluded by the caller.
     """
@@ -72,8 +73,15 @@ def day_sql():
     record = 'over (partition by m.participant_id,m.provider,m.dataset,m.record_key)'
     expr = {'end': _local(f'max(m.interval_end) {record}'), 'start': _local(f'min(m.interval_start) {record}'),
             'civil': f'({CIVIL})', None: _local('coalesce(m.measured_at,m.interval_start)')}
+    # A recovery's own interval is its cycle; processing dates it by the sleep it names.
+    expr['linked_sleep'] = _local(f"""(select max(s.interval_end) from {source} s where s.participant_id=m.participant_id
+        and s.provider='whoop' and s.dataset='sleep' and s.record_key=(select r.vendor_value#>>'{{}}' from {source} r
+        where r.participant_id=m.participant_id and r.provider='whoop' and r.dataset='recovery'
+        and r.record_key=m.record_key and r.metric='/sleep_id' limit 1))""")
+    basis_of = dataset_basis()
+    basis_of[('whoop', 'recovery')] = 'linked_sleep'
     cases = []
-    for (provider, dataset), basis in sorted(dataset_basis().items()):
+    for (provider, dataset), basis in sorted(basis_of.items()):
         if not (NAME.fullmatch(provider) and NAME.fullmatch(dataset)):
             raise ValueError(f'unexpected dataset name {(provider, dataset)!r}')
         cases.append(f"when m.provider='{provider}' and m.dataset='{dataset}' then {expr[basis]}")
@@ -89,7 +97,7 @@ def detail_sql(source):
     return f'''select provider,dataset,participant_id,count(distinct day) person_days,
         min(day) first_day,max(day) last_day,count(*) filter (where day is null) unplaced_rows,
         count(*) filter (where day is not null and metric like '/sleep/stages/%%/type') stage_rows
-        from (select m.provider,m.dataset,m.participant_id,m.metric,{day_sql()} as day from {source} m
+        from (select m.provider,m.dataset,m.participant_id,m.metric,{day_sql(source)} as day from {source} m
               where m.dataset=any(%s) and m.participant_id=any(%s)) x
         group by 1,2,3 order by 1,2,3 limit %s'''
 
