@@ -207,12 +207,13 @@ class ReviewerLiveCheckTests(unittest.TestCase):
     def test_day_basis_follows_processing(self):
         basis = self.live.dataset_basis()
         self.assertEqual((basis[('google_health', 'sleep')], basis[('whoop', 'sleep')]), ('end', 'end'))
-        self.assertEqual((basis[('whoop', 'cycle')], basis[('whoop', 'recovery')]), ('start', 'start'))
+        self.assertEqual((basis[('whoop', 'cycle')], basis[('whoop', 'recovery')]), ('start', 'end'))
         self.assertEqual(basis[('google_health', 'daily-resting-heart-rate')], 'civil')
         sql = self.live.day_sql()
         record = 'over (partition by m.participant_id,m.provider,m.dataset,m.record_key)'
         self.assertIn(f"when m.provider='google_health' and m.dataset='sleep' then to_char(max(m.interval_end) {record} at time zone 'Asia/Beirut'", sql)
-        self.assertIn(f"when m.provider='whoop' and m.dataset='recovery' then to_char(min(m.interval_start) {record}", sql)
+        self.assertIn("when m.provider='whoop' and m.dataset='recovery' then to_char((select max(s.interval_end) from audit.measurements s", sql)
+        self.assertIn("r.metric='/sleep_id'", sql)
         self.assertIn('count(*) filter (where day is null) unplaced_rows', self.live.detail_sql('audit.measurements'))
 
 

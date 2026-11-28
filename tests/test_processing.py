@@ -28,6 +28,20 @@ def m(pid, provider, dataset, key, metric, value, *, ts=None, end=None, civil=No
             'available', None, ts, end, civil, None)
 
 
+def whoop_night(pid, cycle, sleep, start, end, *, hrv=None, rhr=None, asleep_ms=None):
+    """One WHOOP night: a sleep record and the recovery that names it (synthetic)."""
+    rows = [(pid, 'whoop', 'recovery', cycle, '/sleep_id', None, None, 'unknown', 'available', None,
+             start - timedelta(hours=1), None, None, sleep)]  # the recovery carries its cycle interval
+    rows.append(m(pid, 'whoop', 'sleep', sleep, '/score/sleep_performance_percentage', 90, ts=start, end=end))
+    if asleep_ms:
+        for path in metric_map.WHOOP_ASLEEP_PARTS:
+            rows.append(m(pid, 'whoop', 'sleep', sleep, path, asleep_ms // 3, ts=start, end=end))
+    for path, value in (('/score/hrv_rmssd_milli', hrv), ('/score/resting_heart_rate', rhr)):
+        if value is not None:
+            rows.append(m(pid, 'whoop', 'recovery', cycle, path, value, ts=start - timedelta(hours=1)))
+    return rows
+
+
 def write_tiers(folder, raw=(), vendor=(), rows=()):
     hot, warm = hr_tables(list(raw), list(vendor), NOW)
     for pid, table in hot.items():
@@ -86,6 +100,38 @@ class ObservationTests(unittest.TestCase):
         rhr = obs[obs.metric == 'resting_heart_rate'].iloc[0]
         self.assertEqual((rhr.t, rhr.value), (pd.Timestamp('2026-10-08'), 58.0))
         self.assertNotIn('daily_steps', set(obs.metric))
+
+
+class WhoopRecoveryDayTests(unittest.TestCase):
+    def observe(self, rows):
+        with tempfile.TemporaryDirectory() as folder:
+            write_tiers(folder, rows=rows)
+            return load(folder)
+
+    def test_recovery_lands_on_the_wake_day_of_a_sleep_that_starts_before_midnight(self):
+        # 23:30 -> 07:00 Beirut (UTC+2 in October): the cycle starts on 9 Oct, the night ends on 10 Oct.
+        start, end = datetime(2026, 10, 9, 21, 30, tzinfo=UTC), datetime(2026, 10, 10, 5, tzinfo=UTC)
+        obs = self.observe(whoop_night('p02', 'c1', 's1', start, end, hrv=48, rhr=55, asleep_ms=25_200_000))
+        days = {metric: obs[obs.metric == metric].t.dt.date.tolist() for metric in
+                ('daily_hrv_rmssd', 'resting_heart_rate', 'daily_sleep_min')}
+        self.assertEqual(days, {k: [date(2026, 10, 10)] for k in days})
+
+    def test_a_recovery_without_its_sleep_is_not_placed(self):
+        start = datetime(2026, 10, 9, 21, 30, tzinfo=UTC)
+        rows = [r for r in whoop_night('p02', 'c1', 's1', start, start + timedelta(hours=7), hrv=48)
+                if r[2] != 'sleep']
+        self.assertNotIn('daily_hrv_rmssd', set(self.observe(rows).metric))
+
+    def test_two_recoveries_on_one_wake_day_keep_the_longest_sleep_only(self):
+        main = whoop_night('p02', 'c1', 's1', datetime(2026, 10, 9, 21, tzinfo=UTC),
+                           datetime(2026, 10, 10, 5, tzinfo=UTC), hrv=48)
+        nap = whoop_night('p02', 'c2', 's2', datetime(2026, 10, 10, 10, tzinfo=UTC),
+                          datetime(2026, 10, 10, 11, tzinfo=UTC), hrv=30)
+        hrv = self.observe(main + nap).query("metric == 'daily_hrv_rmssd'")
+        self.assertEqual((hrv.value.tolist(), hrv.raw_ref.tolist()), ([48.0], ['c1']))
+
+    def test_assessment_version_records_the_dating_change(self):
+        self.assertEqual(pipeline.ASSESSMENT_VERSION, 'assessment-v2')
 
 
 class PipelineTests(unittest.TestCase):
@@ -156,8 +202,8 @@ class PipelineTests(unittest.TestCase):
             rhr = 75 if i == 35 else 60 + (i % 3) * 0.5
             rows.append(m('p01', 'google_health', 'daily-resting-heart-rate', f'r{i}', '/dailyRestingHeartRate/beatsPerMinute',
                           rhr, civil=civil(day)))
-            rows.append(m('p02', 'whoop', 'recovery', f'w{i}', '/score/hrv_rmssd_milli', 50,
-                          ts=datetime(2026, 9, 1, 4, tzinfo=UTC) + timedelta(days=i)))
+            night = datetime(2026, 8, 31, 20, tzinfo=UTC) + timedelta(days=i)
+            rows += whoop_night('p02', f'w{i}', f's{i}', night, night + timedelta(hours=7), hrv=50)
         with tempfile.TemporaryDirectory() as folder:
             write_tiers(folder, rows=rows)
             out = Path(folder) / 'processed'

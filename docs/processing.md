@@ -35,7 +35,11 @@ and outputs must stay beneath `.private`.
 ## Behaviour on this schema
 
 - **Local day:** Asia/Beirut. Vendor civil dates stay civil. Sleep belongs to the wake day
-  (interval end). WHOOP cycles and recoveries belong to the cycle start day.
+  (interval end). WHOOP cycles belong to the cycle start day. A WHOOP recovery has no
+  timestamps of its own; it belongs to the wake day of the sleep it names through `sleep_id`,
+  so one night's resting HR, HRV and sleep share a date (#191, `assessment-v2`). If two
+  recoveries name sleeps ending on the same day, only the one with the longest sleep is used.
+  A recovery whose sleep is not in the tiers is not placed.
 - **Heart-rate source per minute:** raw readings (30-day hot tier) are used first, then
   Sentra minutes from raw, then vendor 60 s rollups. Sources are never mixed within one
   minute.
@@ -83,11 +87,11 @@ Paths are matched exactly; nothing is matched by suffix.
 | whoop | `cycle` | `/score/average_heart_rate` | `daily_avg_hr` | daily | 1 | start |
 | whoop | `cycle` | `/score/max_heart_rate` | `daily_max_hr` | daily | 1 | start |
 | whoop | `cycle` | `/score/kilojoule` | `daily_kilojoule` | daily | 1 | start |
-| whoop | `recovery` | `/score/recovery_score` | `whoop_recovery_score` | daily | 1 | start |
-| whoop | `recovery` | `/score/resting_heart_rate` | `resting_heart_rate` | daily | 1 | start |
-| whoop | `recovery` | `/score/hrv_rmssd_milli` | `daily_hrv_rmssd` | daily | 1 | start |
-| whoop | `recovery` | `/score/spo2_percentage` | `daily_spo2` | daily | 1 | start |
-| whoop | `recovery` | `/score/skin_temp_celsius` | `nightly_skin_temp_c` | daily | 1 | start |
+| whoop | `recovery` | `/score/recovery_score` | `whoop_recovery_score` | daily | 1 | end (linked sleep) |
+| whoop | `recovery` | `/score/resting_heart_rate` | `resting_heart_rate` | daily | 1 | end (linked sleep) |
+| whoop | `recovery` | `/score/hrv_rmssd_milli` | `daily_hrv_rmssd` | daily | 1 | end (linked sleep) |
+| whoop | `recovery` | `/score/spo2_percentage` | `daily_spo2` | daily | 1 | end (linked sleep) |
+| whoop | `recovery` | `/score/skin_temp_celsius` | `nightly_skin_temp_c` | daily | 1 | end (linked sleep) |
 | whoop | `sleep` | `/score/sleep_performance_percentage` | `whoop_sleep_performance_pct` | daily | 1 | end |
 | whoop | `sleep` | `/score/respiratory_rate` | `daily_respiratory_rate` | daily | 1 | end |
 | whoop | `sleep` | `/score/stage_summary/total_in_bed_time_milli` | `daily_in_bed_min` | daily | ms → min | end |

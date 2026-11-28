@@ -41,12 +41,12 @@ MAPPING = {
     (W, 'cycle', '/score/average_heart_rate'): ('daily_avg_hr', 'daily', 1, 'start'),
     (W, 'cycle', '/score/max_heart_rate'): ('daily_max_hr', 'daily', 1, 'start'),
     (W, 'cycle', '/score/kilojoule'): ('daily_kilojoule', 'daily', 1, 'start'),
-    # WHOOP v2: recovery (associated cycle start day)
-    (W, 'recovery', '/score/recovery_score'): ('whoop_recovery_score', 'daily', 1, 'start'),
-    (W, 'recovery', '/score/resting_heart_rate'): ('resting_heart_rate', 'daily', 1, 'start'),
-    (W, 'recovery', '/score/hrv_rmssd_milli'): ('daily_hrv_rmssd', 'daily', 1, 'start'),
-    (W, 'recovery', '/score/spo2_percentage'): ('daily_spo2', 'daily', 1, 'start'),
-    (W, 'recovery', '/score/skin_temp_celsius'): ('nightly_skin_temp_c', 'daily', 1, 'start'),
+    # WHOOP v2: recovery (wake day of the sleep it names through /sleep_id; see observations.py)
+    (W, 'recovery', '/score/recovery_score'): ('whoop_recovery_score', 'daily', 1, 'end'),
+    (W, 'recovery', '/score/resting_heart_rate'): ('resting_heart_rate', 'daily', 1, 'end'),
+    (W, 'recovery', '/score/hrv_rmssd_milli'): ('daily_hrv_rmssd', 'daily', 1, 'end'),
+    (W, 'recovery', '/score/spo2_percentage'): ('daily_spo2', 'daily', 1, 'end'),
+    (W, 'recovery', '/score/skin_temp_celsius'): ('nightly_skin_temp_c', 'daily', 1, 'end'),
     # WHOOP v2: sleep (wake day); asleep minutes are derived in observations.py
     (W, 'sleep', '/score/sleep_performance_percentage'): ('whoop_sleep_performance_pct', 'daily', 1, 'end'),
     (W, 'sleep', '/score/respiratory_rate'): ('daily_respiratory_rate', 'daily', 1, 'end'),

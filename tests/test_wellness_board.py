@@ -254,7 +254,10 @@ class RefreshTests(unittest.TestCase):
     def test_publishes_tiers_then_board_with_capacity_check(self):
         from sentra import wellness_refresh as w
         with tempfile.TemporaryDirectory() as folder:
-            write(folder, sleep_rows() + [row('p02', 'whoop', 'recovery', 'c1', '/score/recovery_score', value=70),
+            # A WHOOP recovery names its sleep; processing dates it by that sleep's wake day (#191).
+            write(folder, sleep_rows() + [row('p02', 'whoop', 'sleep', 'ws1', '/score/sleep_performance_percentage', value=90),
+                                       row('p02', 'whoop', 'recovery', 'c1', '/sleep_id', vendor='ws1'),
+                                       row('p02', 'whoop', 'recovery', 'c1', '/score/recovery_score', value=70),
                                        row('p02', 'whoop', 'recovery', 'c1', '/score/hrv_rmssd_milli', value=61)])
             objects = {p.relative_to(folder).as_posix(): p.read_bytes() for p in Path(folder).rglob('*.parquet')}
         storage = self.Storage()
