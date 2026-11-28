@@ -55,9 +55,12 @@ and back-merges follow the merge-commit procedure below.
 ## Flow
 
 1. `git switch develop && git pull`, then `git switch -c feat/<short-name>`.
-2. Commit in small steps with conventional messages: `feat: add sedentary-period dataset`,
-   `fix: ...`, `ci: ...`, `docs: ...`, `chore: ...`.
-3. `git push -u origin feat/<short-name>` and open a PR **into `develop`**. CI must be green.
+2. Start the task: `git push -u origin feat/<short-name>` and open a **draft** PR
+   **into `develop`** declaring the task (`Task URL:`). The board sync assigns the task
+   to you if it has no assignee and moves it to In progress.
+3. Commit in small steps with conventional messages: `feat: add sedentary-period dataset`,
+   `fix: ...`, `ci: ...`, `docs: ...`, `chore: ...`. Mark the PR ready for review when
+   done (In review). CI must be green.
 4. The same agent self-reviews the current diff, fixes findings, verifies PR scope,
    records evidence and squash-merges after current required CI passes.
 5. After all linked implementation PRs merge, the agent verifies every task criterion,

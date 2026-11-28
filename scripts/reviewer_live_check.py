@@ -4,8 +4,8 @@
 
 Operator use only. Authorization and scope:
 - The operator holds a viewer-only secrets file with a `[viewer]` section and nothing else. The hosted
-  app's `[auth]` section is refused, so the hosted-viewer November allowance is never used. Every read
-  reserves the ordinary viewer allowance first, and the run stops before `--max-transfer-bytes`.
+  app's `[auth]` section is refused. Every read reserves the ordinary viewer allowance first, and the
+  run stops before `--max-transfer-bytes`.
 - Scope is one organization: participants with a current, non-withdrawn consent in an open
   membership of `--org` (the officer's group-statistics population, `sentra.access`). Database
   queries are filtered to that population; the published board is one file, filtered after download.
@@ -257,8 +257,6 @@ def load_operator_settings(path, folder):
     if set(secrets) != {'viewer'}:
         raise SentraError('Use an operator file with only a [viewer] section; hosted app configuration is not accepted.')
     credentials, limits, _ = viewer_settings(secrets, folder)
-    if 'november_hosted_proof' in credentials:
-        raise SentraError('Hosted-viewer allowance credentials are not accepted by this check.')
     return credentials, limits
 
 

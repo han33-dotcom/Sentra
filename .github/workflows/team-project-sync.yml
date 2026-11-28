@@ -64,6 +64,10 @@ jobs:
     if: vars.TEAM_SYNC_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # Assign a task to whoever opened its first PR.
+      pull-requests: read
     steps:
       - name: Check out trusted default-branch code only
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

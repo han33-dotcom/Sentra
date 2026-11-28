@@ -37,10 +37,22 @@ def task_pulls(repo, client):
                         and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}):
                     latest[actor] = review["state"]
         for number in numbers:
-            grouped.setdefault(number, []).append({"state": pull["state"], "draft": pull.get("draft", False),
+            grouped.setdefault(number, []).append({"author": pull["user"]["login"],
+                "state": pull["state"], "draft": pull.get("draft", False),
                 "merged": bool(pull.get("merged_at")), "changes_requested": "CHANGES_REQUESTED" in latest.values(),
                 "number": pull["number"], "merge_commit_sha": pull.get("merge_commit_sha")})
     return grouped
+
+
+def starter(issue, pulls):
+    """Who started an open, unassigned task: the author of its first live PR.
+
+    Only team PRs reach here (task_pulls filters authors). A manual assignment is never
+    replaced, and abandoned (closed, unmerged) PRs do not count as starting the task."""
+    if issue.get("state") != "open" or not isinstance(issue.get("assignees"), list) or issue["assignees"]:
+        return None  # closed, unknown or already assigned
+    live = [p for p in pulls if p["state"] == "open" or p["merged"]]
+    return min(live, key=lambda p: p["number"])["author"] if live else None
 
 
 def synchronize(repo, project_id, client, dry_run=True):
@@ -59,7 +71,17 @@ def synchronize(repo, project_id, client, dry_run=True):
         # Fresh PR/review state defeats duplicate and out-of-order event payloads.
         pulls = candidates[number] if dry_run else task_pulls(repo, client).get(number, [])
         issue = issues[number] if dry_run else verified_task(client, repo, number)
-        item = client.item(issue["node_id"], project_id)
+        try:
+            item = client.item(issue["node_id"], project_id)
+        except ValueError as error:
+            # One unusable board item must not stop every other task from moving.
+            output.append({"issue": number, "current": None, "status": None, "errors": [str(error)],
+                           "dry_run": dry_run})
+            continue
+        if item and item.get("archived"):
+            output.append({"issue": number, "current": "Archived", "status": None, "errors": [],
+                           "dry_run": dry_run})
+            continue
         current = item["status"] if item else "Not started"
         if current not in STATUSES:
             raise ValueError("Unknown task Status; preserve it for manual triage.")
@@ -73,7 +95,12 @@ def synchronize(repo, project_id, client, dry_run=True):
                         status = "Done"
                 except ValueError:
                     pass  # Legacy issues without a checklist remain Implemented.
+        assignee = starter(issue, pulls)
+        if assignee and not dry_run:
+            client.add_assignees(number, [assignee])
         result = {"issue": number, "current": current, "status": status, "errors": errors, "dry_run": dry_run}
+        if assignee:
+            result["assign"] = assignee
         if status and status != current and not dry_run:
             item_id = item["id"] if item else client.add_item(project_id, issue["node_id"])
             client.set_status(project_id, item_id, config["status_field"], config["options"][status])

@@ -35,6 +35,9 @@ when a task depends on them; summarize code-affecting decisions in reviewed docs
    If refresh fails, report the limitation instead of claiming current policy.
 3. Work on a focused branch based on `develop`; implementation PRs target `develop`.
    Releases go from `develop` to `main`. Do not push directly to either integration branch.
+   **Start the task by opening a draft PR into `develop`** that declares it (`Task URL:`),
+   before implementing. The board sync then assigns the task to the PR author (if it has
+   no assignee) and moves it to In progress; marking the PR ready moves it to In review.
 4. Preserve other people's changes and keep one writer per work branch.
 5. If task information or access is unavailable, state what is missing; do not invent
    requirements, task IDs, permissions or test results.

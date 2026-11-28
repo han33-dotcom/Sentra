@@ -86,6 +86,11 @@ class GitHubClient:
     def issue(self, number):
         return self._rest(f"/issues/{number}")
 
+    def add_assignees(self, number, logins):
+        # Adding an existing assignee is a no-op on GitHub, so a retry cannot duplicate it.
+        return self._call(f"https://api.github.com/repos/{self.repo}/issues/{number}/assignees",
+                          self.token, {"assignees": list(logins)}, method="POST")
+
     def project(self, project_id):
         data = self._graph("""query($id:ID!){node(id:$id){...on ProjectV2{
             owner{...on User{login} ...on Organization{login}}
@@ -115,8 +120,11 @@ class GitHubClient:
         items = [i for i in data["projectItems"]["nodes"] if i["project"]["id"] == project_id]
         if not items:
             return None
-        if len(items) != 1 or items[0]["isArchived"] or items[0]["fieldValues"]["pageInfo"]["hasNextPage"]:
-            raise ValueError("Project item is archived, ambiguous or incomplete; preserve it.")
+        if len(items) != 1 or items[0]["fieldValues"]["pageInfo"]["hasNextPage"]:
+            raise ValueError("Project item is ambiguous or incomplete; preserve it.")
+        if items[0]["isArchived"]:
+            # Someone archived a finished task; it is left exactly as it is.
+            return {"id": items[0]["id"], "status": None, "archived": True}
         statuses = [v["name"] for v in items[0]["fieldValues"]["nodes"] if v.get("field", {}).get("name") == "Status"]
         if len(statuses) > 1:
             raise ValueError("Ambiguous Status values.")
