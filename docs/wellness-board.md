@@ -93,7 +93,7 @@ Limitations:
 Every field above comes from data the collector already requests.
 
 **Not pulled: original-resolution heart rate.** It is only one representative day.
-Second-by-second heart rate would cost far more database space than the 400 MB ceiling
+Second-by-second heart rate would cost far more database space than the database ceiling
 allows, and the board only needs minute heart rate.
 
 ## Controls for a separately authorized refresh

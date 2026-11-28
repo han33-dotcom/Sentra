@@ -26,7 +26,7 @@ class EgressCompatibilityTests(unittest.TestCase):
         reader.principal = lambda: None
         reader.reserve(10)
         self.assertEqual(db.execute.call_args.args,
-                         ('select public.sentra_reserve_viewer_egress(%s,%s,%s)', (10, 4_500_000_000, 'viewer')))
+                         ('select public.sentra_reserve_viewer_egress(%s,%s,%s)', (10, Limits().monthly_egress_bytes, 'viewer')))
 
     def test_no_viewer_code_or_current_sql_depends_on_a_calendar_month_grant(self):
         for path in ('src/sentra/viewer_config.py', 'src/sentra/viewer_reader.py', 'scripts/reviewer_live_check.py'):
@@ -83,6 +83,7 @@ class EgressDatabaseTests(unittest.TestCase):
         retire = Path('sql/019_retire_november_viewer_grant.sql').read_text()
         cls.db.execute(retire)
         cls.db.execute(retire)  # rerun-safe
+        cls.db.execute(Path('sql/020_pro_plan_ceilings.sql').read_text())
         cls.grant_objects = cls.db.execute("""select to_regclass('collector_private.november_viewer_grant'),
             to_regprocedure('public.sentra_reserve_november_hosted_viewer(bigint,bigint,text)')""").fetchone()
         cls.headroom_preserved=(before==cls.db.execute('select * from collector_private.egress_budget').fetchall()
@@ -136,6 +137,22 @@ class EgressDatabaseTests(unittest.TestCase):
         self.db.execute('reset session authorization')
         self.assertEqual(self.db.execute('select baseline_bytes,reserved_bytes from collector_private.egress_budget').fetchone(),
                          (4499999900, 99))
+
+    def test_pro_ceilings_allow_the_approved_limit_and_still_stop_at_it(self):
+        self.db.execute('set session authorization sentra_viewer')
+        reserve(self.db, 100, 50000000000, 'viewer', viewer=True)  # above the old 4.5 GB bound
+        self.db.execute('reset session authorization')
+        self.db.execute('set session authorization sentra_collector')
+        reserve(self.db, 100, 249999999999, 'collector')
+        with self.assertRaises(psycopg.Error):
+            reserve(self.db, 1, 250000000000, 'collector')  # never at or above Pro's included egress
+        self.db.execute('reset session authorization')
+        self.db.execute('update collector_private.egress_budget set baseline_bytes=49999999800')
+        self.db.execute('set session authorization sentra_viewer')
+        with self.assertRaises(psycopg.Error):
+            reserve(self.db, 100, 50000000000, 'viewer', viewer=True)
+        self.db.execute('reset session authorization')
+        self.assertEqual(self.db.execute('select reserved_bytes from collector_private.egress_budget').fetchone()[0], 200)
 
     def test_object_lookup_is_scoped_to_provider_participant_and_digest(self):
         from sentra.shared import Limits
@@ -192,7 +209,7 @@ class EgressDatabaseTests(unittest.TestCase):
         reserve(self.db,10,1000,'tiers',viewer=True)
         self.db.execute('select public.sentra_reserve_viewer_egress(20,1000)')
         for amount,ceiling,purpose in ((-1,1000,'tiers'),(100000001,3500000000,'tiers'),
-                                     (1,4500000001,'tiers'),(1,1000,'backup'),(1,1000,None)):
+                                     (1,50000000001,'tiers'),(1,1000,'backup'),(1,1000,None)):
             with self.assertRaises(psycopg.Error): reserve(self.db,amount,ceiling,purpose,viewer=True)
         with self.assertRaises(psycopg.Error): reserve(self.db,1,1000,'collector')
         self.db.execute('reset session authorization')

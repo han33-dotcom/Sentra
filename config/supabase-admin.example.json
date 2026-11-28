@@ -1,5 +1,5 @@
 {
-  "confirmed_free_plan": false,
+  "confirmed_plan": "",
   "url": "https://YOUR_PROJECT_REF.supabase.co",
   "publishable_key": "COPY_PUBLISHABLE_KEY",
   "secret_key": "COPY_SECRET_KEY_FOR_BOOTSTRAP_ONLY",

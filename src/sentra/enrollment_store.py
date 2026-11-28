@@ -12,7 +12,10 @@ import psycopg
 from .cloud_tokens import TokenRepository
 from .enrollment import EnrollmentError, ParticipationSetupRequired, digest
 from .processing.pipeline import ASSESSMENT_VERSION
-from .shared import MONTHLY_EGRESS_CEILING
+from .shared import MONTHLY_EGRESS_CEILING, Limits
+
+# Enrollment stops before the approved database ceiling minus its reserve (#179).
+IMPORT_STOP = Limits().database_bytes - Limits().reserve_bytes
 
 LINK_CREDENTIAL_STATES = ('active', 'refresh_pending')
 FITBIT_LINK_IDENTITY_PREFIX = 'fitbit-link:'
@@ -31,7 +34,7 @@ def open_store(settings):
                 options='-c statement_timeout=15000 -c lock_timeout=5000') as db:
             # Every database request consumes the existing conservative shared budget.
             db.execute('select collector_private.reserve_egress(65536,%s)', (MONTHLY_EGRESS_CEILING,))
-            if db.execute('select pg_database_size(current_database())').fetchone()[0] + 65536 >= 380_000_000:
+            if db.execute('select pg_database_size(current_database())').fetchone()[0] + 65536 >= IMPORT_STOP:
                 raise EnrollmentError('Enrollment is temporarily unavailable. Please try later.', 503)
             yield EnrollmentStore(db, settings)
     except EnrollmentError:

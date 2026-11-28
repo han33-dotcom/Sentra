@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from ..errors import SentraError
-from ..shared import Limits
+from ..shared import Limits, plan_confirmed
 from ..shared_backend import PrivateStorage, connect_db
 from ..shared_config import validate_credentials
 from ..tiers import TIER_BUCKET, AuditReader, fetch
@@ -25,7 +25,7 @@ from .pipeline import run
 def runtime_config(folder, env='SENTRA_PROCESSING_CONFIG'):
     try:
         config = json.loads(os.environ[env])
-        if config.get('confirmed_free_plan') is not True:
+        if not plan_confirmed(config):
             raise ValueError
         certificate = Path(folder) / 'supabase-ca.crt'
         certificate.write_text(config['certificate_pem'], encoding='utf-8')

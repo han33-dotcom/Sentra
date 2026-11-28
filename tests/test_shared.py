@@ -16,19 +16,32 @@ class SharedTests(unittest.TestCase):
 
     def test_capacity_reserve_and_unknown_usage_fail_closed(self):
         m = self.module()
-        limits = m.Limits()
-        limits.check({'database_bytes': 378_000_000, 'object_bytes': 1, 'egress_bytes': 1}, database_add=1_000_000)
-        for usage in ({'database_bytes': 379_000_000, 'object_bytes': 1, 'egress_bytes': 1},
+        limits = m.Limits()  # approved: 6 GB database with a 200 MB reserve
+        limits.check({'database_bytes': 5_798_000_000, 'object_bytes': 1, 'egress_bytes': 1}, database_add=1_000_000)
+        for usage in ({'database_bytes': 5_799_000_000, 'object_bytes': 1, 'egress_bytes': 1},
                       {'database_bytes': 1, 'object_bytes': 1, 'egress_bytes': None}):
             with self.assertRaises(m.CapacityStop):
                 limits.check(usage, database_add=1_000_000)
 
-    def test_thresholds_cannot_exceed_free_allowances(self):
+    def test_thresholds_stay_below_the_pro_included_quotas(self):
         m = self.module()
-        for kwargs in ({'database_bytes': 500_000_000}, {'object_bytes': 1_000_000_000},
-                       {'monthly_egress_bytes': 5_000_000_000}, {'reserve_bytes': -1}):
+        self.assertEqual((m.Limits().database_bytes, m.Limits().object_bytes, m.Limits().monthly_egress_bytes),
+                         (6_000_000_000, 20_000_000_000, 50_000_000_000))  # owner-approved, #179
+        for kwargs in ({'database_bytes': 8_000_000_000}, {'object_bytes': 100_000_000_000},
+                       {'monthly_egress_bytes': 250_000_000_000}, {'reserve_bytes': -1}):
             with self.assertRaises(m.SentraError):
                 m.Limits(**kwargs)
+        # Existing hosted configurations with the earlier, stricter values stay valid.
+        m.Limits(database_bytes=400_000_000, object_bytes=700_000_000, monthly_egress_bytes=4_500_000_000,
+                 reserve_bytes=20_000_000)
+
+    def test_plan_confirmation_accepts_pro_and_the_legacy_flag_only(self):
+        m = self.module()
+        self.assertTrue(m.plan_confirmed({'confirmed_plan': 'pro'}))
+        self.assertTrue(m.plan_confirmed({'confirmed_free_plan': True}))  # existing hosted secrets
+        for section in ({}, {'confirmed_plan': ''}, {'confirmed_plan': 'free'}, {'confirmed_free_plan': False},
+                        {'confirmed_free_plan': 'true'}):
+            self.assertFalse(m.plan_confirmed(section))
 
     def test_object_key_separates_participant_and_requires_hash(self):
         m = self.module()

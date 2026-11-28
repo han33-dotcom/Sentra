@@ -5,7 +5,7 @@ import tomllib
 from urllib.parse import urlsplit
 
 from .errors import SentraError
-from .shared import Limits
+from .shared import Limits, plan_confirmed
 from .vault import atomic_write
 
 
@@ -20,8 +20,8 @@ def read_shared(path, cipher, *, role='collector'):
         value = json.loads(cipher.decrypt(credential.read_bytes()))
         validate_credentials(value, private)
         limits = Limits(**{k: v for k, v in section.items() if k in Limits.__dataclass_fields__})
-        if section.get('confirmed_free_plan') is not True:
-            raise SentraError('Confirm the organization remains on Supabase Free before shared operations.')
+        if not plan_confirmed(section):
+            raise SentraError('Confirm the organization plan (confirmed_plan = "pro") before shared operations.')
         return value, limits, private
     except SentraError:
         raise

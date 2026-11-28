@@ -29,7 +29,7 @@ def build_secrets(credentials,limits,certificate,client,allowed,url):
             raise ValueError
         q=lambda value:json.dumps(value,ensure_ascii=True)
         lines=['# Private viewer-only secrets. Never commit, log or offer as a download.',
-               '[viewer]', 'confirmed_free_plan = true', 'allowed_emails = '+q(allowed),
+               '[viewer]', 'confirmed_plan = "pro"', 'allowed_emails = '+q(allowed),
                'certificate_pem = '+q(certificate)]
         for k in ('url','publishable_key','storage_email','storage_password'):
             lines.append(k+' = '+q(credentials[k]))

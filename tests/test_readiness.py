@@ -144,10 +144,10 @@ def test_stale_egress_stops_before_any_control_or_credential_read():
 
 def test_capacity_stop_preserves_measurement_but_stops_further_inspection():
     backend, cipher, statements = backend_fixture()
-    backend.usage.return_value['database_bytes'] = 380_000_000
+    backend.usage.return_value['database_bytes'] = 5_800_000_000  # approved 6 GB minus 200 MB reserve
     result = inspect_readiness(backend, {'whoop': 'p9999'}, cipher, now=NOW)
     assert result['decision'] == 'blocked'
-    assert result['usage_bytes']['database_bytes'] == 380_000_000
+    assert result['usage_bytes']['database_bytes'] == 5_800_000_000
     assert not statements
 
 

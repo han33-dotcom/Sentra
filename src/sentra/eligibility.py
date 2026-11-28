@@ -11,7 +11,7 @@ from .errors import SentraError
 from .organization import valid_days
 from .processing.board import BOARD_VERSION
 from .processing.pipeline import ASSESSMENT_VERSION
-from .shared import Limits
+from .shared import Limits, plan_confirmed
 from .shared_backend import SharedBackend
 from .shared_config import validate_credentials
 
@@ -58,7 +58,7 @@ def publish(backend,board):
 def from_config(config,folder):
     """Use the existing collector DB role for the bounded metadata write; no token key needed."""
     try:
-        if config.get('confirmed_free_plan') is not True: raise ValueError
+        if not plan_confirmed(config): raise ValueError
         credentials=dict(config['credentials']); credentials['db']=dict(credentials['db'])
         if credentials['db']['user'].split('.')[0]!='sentra_collector': raise ValueError
         certificate=Path(folder)/'eligibility-ca.crt'

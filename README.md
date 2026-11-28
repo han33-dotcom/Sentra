@@ -147,7 +147,7 @@ operating guide.
 
 ## Current operational state
 
-Five Fitbit and five WHOOP participants contributed readings for November 23–24. The private dashboard was refreshed and verified on November 26. Regular collection is paused. The owner retained Supabase Pro, a 4.5 GB monthly transfer stop and no additional spend. [November sprint closeout](docs/sprint-closeout.md) · [Historical capacity measurements](docs/capacity-measurements.md)
+Five Fitbit and five WHOOP participants contributed readings for November 23–24. The private dashboard was refreshed and verified on November 26. Regular collection is paused. The project has been on Supabase Pro since November 18, with owner-approved internal ceilings of 6 GB database, 20 GB storage and 50 GB monthly transfer (#179) and no additional spend. [November sprint closeout](docs/sprint-closeout.md) · [Historical capacity measurements](docs/capacity-measurements.md)
 
 ## Local development
 
