@@ -133,3 +133,47 @@ class SyncTests(unittest.TestCase):
         client.pulls[0]["user"]["login"] = "outside-contributor"
         self.assertEqual(synchronize("han33-dotcom/TechScout", "project", client, dry_run=False), [])
         self.assertEqual(client.writes, [])
+
+
+class BoardItemTests(unittest.TestCase):
+    def two_task_client(self, first_item):
+        client = FixtureClient()
+        second = dict(client.pulls[0], number=3, body="Project: TechScout\nTask URL: https://github.com/han33-dotcom/TechScout/issues/7\n")
+        client.pulls = [client.pulls[0], second]
+        client.issue = lambda n: {"number": n, "node_id": f"issue-{n}", "state": "open",
+                                  "html_url": f"https://github.com/han33-dotcom/TechScout/issues/{n}"}
+        items = {"issue-6": first_item, "issue-7": {"id": "item-7", "status": "Not started"}}
+        def item(issue_id, project_id):
+            value = items[issue_id]
+            if isinstance(value, Exception):
+                raise value
+            return value
+        client.item = item
+        return client
+
+    def test_archived_item_is_left_alone_and_other_tasks_still_move(self):
+        client = self.two_task_client({"id": "item-6", "status": None, "archived": True})
+        result = {r["issue"]: r for r in synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)}
+        self.assertEqual((result[6]["current"], result[6]["status"], result[6]["errors"]), ("Archived", None, []))
+        self.assertEqual(result[7]["status"], "In review")
+        self.assertEqual(client.writes, ["In review"])
+
+    def test_ambiguous_item_reports_an_error_for_that_task_only(self):
+        client = self.two_task_client(ValueError("Project item is ambiguous or incomplete; preserve it."))
+        result = {r["issue"]: r for r in synchronize("han33-dotcom/TechScout", "project", client, dry_run=False)}
+        self.assertEqual(result[6]["errors"], ["Project item is ambiguous or incomplete; preserve it."])
+        self.assertEqual(result[7]["status"], "In review")
+        self.assertEqual(client.writes, ["In review"])
+
+
+class ClientItemTests(unittest.TestCase):
+    def test_archived_item_is_marked_not_raised(self):
+        from scripts.team_workflow.github_client import GitHubClient
+        node = {"node": {"projectItems": {"pageInfo": {"hasNextPage": False}, "nodes": [
+            {"id": "item", "isArchived": True, "project": {"id": "project"},
+             "fieldValues": {"pageInfo": {"hasNextPage": False}, "nodes": []}}]}}}
+        client = GitHubClient("han33-dotcom/Sentra", "t", "t", transport=lambda *a, **k: {"data": node})
+        self.assertEqual(client.item("issue", "project"), {"id": "item", "status": None, "archived": True})
+        node["node"]["projectItems"]["nodes"].append(dict(node["node"]["projectItems"]["nodes"][0], isArchived=False))
+        with self.assertRaises(ValueError):
+            client.item("issue", "project")

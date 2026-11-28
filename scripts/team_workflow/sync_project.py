@@ -59,7 +59,17 @@ def synchronize(repo, project_id, client, dry_run=True):
         # Fresh PR/review state defeats duplicate and out-of-order event payloads.
         pulls = candidates[number] if dry_run else task_pulls(repo, client).get(number, [])
         issue = issues[number] if dry_run else verified_task(client, repo, number)
-        item = client.item(issue["node_id"], project_id)
+        try:
+            item = client.item(issue["node_id"], project_id)
+        except ValueError as error:
+            # One unusable board item must not stop every other task from moving.
+            output.append({"issue": number, "current": None, "status": None, "errors": [str(error)],
+                           "dry_run": dry_run})
+            continue
+        if item and item.get("archived"):
+            output.append({"issue": number, "current": "Archived", "status": None, "errors": [],
+                           "dry_run": dry_run})
+            continue
         current = item["status"] if item else "Not started"
         if current not in STATUSES:
             raise ValueError("Unknown task Status; preserve it for manual triage.")
