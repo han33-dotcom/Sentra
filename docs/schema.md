@@ -195,3 +195,13 @@ through another. Neither role gets direct table access. Unknown/stale/incompatib
 results stay unknown. See [eligibility feed](self-service-enrollment.md#published-eligibility-feed-sql014).
 
 Migration [017](../sql/017_whoop_link_invites.sql) stores one expiring WHOOP setup link per historical participant. The private table binds the invitation digest to an organization, participant and keyed provider subject. Redemption consumes the link in the same transaction as enrollment. Pending links are ephemeral.
+
+## Expired hosted-viewer grant (sql/018, sql/019)
+
+Migration [018](../sql/018_november_hosted_viewer.sql) added a temporary November 2026
+grant for the hosted viewer: `collector_private.november_viewer_grant` and
+`public.sentra_reserve_november_hosted_viewer`. It ends on December 1, 2026 at 00:00 UTC; apply 019 on or after that time.
+Migration [019](../sql/019_retire_november_viewer_grant.sql) drops both objects and is safe to
+rerun or to apply where 018 never ran. The grant's charges remain in
+`collector_private.egress_budget` and `collector_private.egress_purposes`. Viewer reads reserve
+through `public.sentra_reserve_viewer_egress` against the ordinary monthly allowance.
