@@ -14,7 +14,7 @@ from .cloud_tokens import CloudTokenVault,TokenRepository
 from .daily_plan import collection_day,day_jobs,request_days,window_status
 from .datasets import ON_REQUEST,plan_jobs
 from .errors import SentraError
-from .shared import CapacityStop,Limits
+from .shared import CapacityStop,Limits,plan_confirmed
 from .shared_backend import SharedBackend
 from .shared_config import validate_credentials
 from .transport import ReadClient
@@ -54,7 +54,7 @@ def runtime_config(folder):
     try:
         config=json.loads(os.environ['SENTRA_COLLECTOR_CONFIG'])
         cipher=Fernet(os.environ['SENTRA_TOKEN_KEY'].encode())
-        if config['confirmed_free_plan'] is not True: raise ValueError
+        if not plan_confirmed(config): raise ValueError
         certificate=Path(folder)/'supabase-ca.crt'
         certificate.write_text(config['certificate_pem'],encoding='utf-8'); certificate.chmod(0o600)
         credentials=config['credentials']; credentials['db']['sslrootcert']=str(certificate)

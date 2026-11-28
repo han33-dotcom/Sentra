@@ -205,3 +205,11 @@ Migration [019](../sql/019_retire_november_viewer_grant.sql) drops both objects 
 rerun or to apply where 018 never ran. The grant's charges remain in
 `collector_private.egress_budget` and `collector_private.egress_purposes`. Viewer reads reserve
 through `public.sentra_reserve_viewer_egress` against the ordinary monthly allowance.
+
+## Pro plan ceilings (sql/020)
+
+Migration [020](../sql/020_pro_plan_ceilings.sql) changes only the ceiling bounds of
+`collector_private.reserve_egress(bigint,bigint,text)` (now below 250 GB, Pro's included egress)
+and `public.sentra_reserve_viewer_egress(bigint,bigint,text)` (at most the owner-approved 50 GB).
+Baselines, reservations, the seven-day freshness check, purposes, the 100 MB per-call viewer cap
+and role checks are unchanged. Apply it before releasing code whose ceilings exceed 4.5 GB.

@@ -47,7 +47,7 @@ def prepare(config,local_cipher):
     connections=[load_connection(config,p,require_client=False) for p in ('google_health','whoop')]
     for c in connections: require_agreement(c)
     value['config']={'credentials':credentials,'certificate_pem':certificate,'limits':asdict(limits),
-                     'confirmed_free_plan':True,'participants':{c.provider:c.participant_id for c in connections}}
+                     'confirmed_plan':'pro','participants':{c.provider:c.participant_id for c in connections}}
     atomic_write(file,local_cipher.encrypt(json.dumps(value).encode()))
     return value
 

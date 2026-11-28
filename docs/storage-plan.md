@@ -1,6 +1,6 @@
 # Storage and Supabase usage plan
 
-The project uses Supabase Pro with a 4.5 GB internal monthly transfer stop and no additional spend. One separately approved removal reconstructed all 774 readings and preserved the original response. Each future removal requires its own preview, recovery evidence and approvals. [Bounded removal](https://github.com/han33-dotcom/Sentra/issues/46#issuecomment-6992737541) · [November sprint closeout](sprint-closeout.md)
+The project has been on Supabase Pro since November 18, 2026. The owner-approved internal ceilings are 6 GB database (200 MB reserve), 20 GB storage and 50 GB monthly transfer, below Pro's included quotas, with no additional spend (#179; see the [operating guide](operating-guide.md)). The tables below are the October and November history under the earlier Free-plan guards. One separately approved removal reconstructed all 774 readings and preserved the original response. Each future removal requires its own preview, recovery evidence and approvals. [Bounded removal](https://github.com/han33-dotcom/Sentra/issues/46#issuecomment-6992737541) · [November sprint closeout](sprint-closeout.md)
 
 ## Why
 

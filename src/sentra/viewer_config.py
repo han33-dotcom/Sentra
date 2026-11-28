@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .errors import SentraError
-from .shared import Limits, MONTHLY_EGRESS_CEILING
+from .shared import Limits, plan_confirmed
 from .shared_config import validate_credentials
 
 
@@ -35,9 +35,9 @@ def viewer_settings(secrets, folder):
     hosted sign-in checks on top."""
     try:
         section=secrets['viewer'].to_dict() if hasattr(secrets['viewer'],'to_dict') else dict(secrets['viewer'])
-        fields={'db','url','publishable_key','storage_email','storage_password',
-                'certificate_pem','confirmed_free_plan','allowed_emails','limits'}
-        if set(section)!=fields or section['confirmed_free_plan'] is not True: raise ValueError
+        fields={'db','url','publishable_key','storage_email','storage_password','certificate_pem','allowed_emails','limits'}
+        plan=set(section)&{'confirmed_plan','confirmed_free_plan'}  # exactly one; legacy name still accepted
+        if set(section)-plan!=fields or len(plan)!=1 or not plan_confirmed(section): raise ValueError
         allowed=emails(section['allowed_emails'])
         db=dict(section['db'])
         if (db.get('user','').split('.')[0]!='sentra_viewer'
@@ -50,8 +50,9 @@ def viewer_settings(secrets, folder):
         credentials['db']=db
         validate_credentials(credentials,Path(folder))
         limits=Limits(**dict(section['limits']))
-        if (limits.database_bytes>400_000_000 or limits.object_bytes>700_000_000
-                or limits.monthly_egress_bytes>MONTHLY_EGRESS_CEILING or limits.reserve_bytes<20_000_000): raise ValueError
+        approved=Limits()  # the owner-approved ceilings are the most a viewer may be configured with
+        if (limits.database_bytes>approved.database_bytes or limits.object_bytes>approved.object_bytes
+                or limits.monthly_egress_bytes>approved.monthly_egress_bytes or limits.reserve_bytes<20_000_000): raise ValueError
         return credentials,limits,allowed
     except Exception:
         raise SentraError('Viewer configuration missing or invalid. Ask the operator to complete viewer-only managed secrets.') from None

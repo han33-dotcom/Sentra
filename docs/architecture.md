@@ -15,7 +15,7 @@ Secrets, custodian details and recovery locations stay in the restricted operato
 | --- | --- | --- | --- | --- |
 | Collector | `sentra.cloud_run`, `.github/workflows/collect.yml` | GitHub Actions, 00:00 Beirut (**paused**) | `sentra_collector` | Requests bounded date ranges from Google Health and WHOOP, keeps every original response, loads records and measurements ([operating guide](operating-guide.md)) |
 | Original responses | — | Supabase Storage, private bucket `sentra-originals` | written by the collector | Unchanged, compressed, hash-keyed responses; never modified |
-| Audit tables | `sql/001`–`006`, `009`, `012`–`015`, `018`–`019` | Supabase PostgreSQL, schemas `audit` and `collector_private` | — | Records, measurements, sessions, coverage and collection runs; private collection cursors and controls ([schema](schema.md), [data dictionary](data-dictionary.md)) |
+| Audit tables | `sql/001`–`006`, `009`, `012`–`015`, `018`–`020` | Supabase PostgreSQL, schemas `audit` and `collector_private` | — | Records, measurements, sessions, coverage and collection runs; private collection cursors and controls ([schema](schema.md), [data dictionary](data-dictionary.md)) |
 | Organization tables | `sql/007`, `008`, `010`, `011`, `014`, `016`, `017` | Supabase PostgreSQL, schemas `org` and `enrollment_private` | — | Organizations, officers and reviewers, memberships, consent history and follow-ups (`org`); invitations, sign-in identities and sessions (`enrollment_private`) ([participation permissions](participation-permissions.md)) |
 | Enrollment service | `sentra.enrollment_web`, `src/sentra/enrollment/` | Render (Frankfurt), `/join` | `sentra_enrollment` | Participants join from an invitation link, choose sharing, connect a wearable and manage or withdraw ([self-service enrollment](self-service-enrollment.md)). See the [service handoff](service-account-handoff.md) for the approved compute plan. |
 | Daily wellness refresh | `sentra.wellness_refresh`, `.github/workflows/wellness.yml` | GitHub Actions, 01:30 Beirut (paused with collection) | `sentra_viewer` to read; collector storage account to write | Builds parquet tiers, runs processing and publishes `board/board.json` in the private bucket `sentra-tiers` ([wellness board](wellness-board.md)) |
@@ -78,6 +78,7 @@ applies it and in what order.
 | `017_whoop_link_invites.sql` | Expiring WHOOP setup links bound to the original participant and provider account |
 | `018_november_hosted_viewer.sql` | Temporary November 2026 hosted-viewer transfer grant (ends December 1, 2026, 00:00 UTC) |
 | `019_retire_november_viewer_grant.sql` | Removes the grant after it ends; the viewer uses the ordinary monthly allowance |
+| `020_pro_plan_ceilings.sql` | Transfer ceilings sized to Supabase Pro: below 250 GB overall, at most the approved 50 GB for viewer reservations |
 
 Which migrations are applied on the hosted project is an operator record, kept with the hosted
 configuration, not in this repository.

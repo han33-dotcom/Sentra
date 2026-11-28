@@ -12,13 +12,13 @@ import requests
 from .errors import SentraError
 from .shared_backend import connect_db
 from .shared_config import save_credentials
-from .shared import MONTHLY_EGRESS_CEILING
+from .shared import MONTHLY_EGRESS_CEILING, plan_confirmed
 
 
 def read_admin(private):
     try:
         value = json.loads((private / 'supabase-admin.json').read_text(encoding='utf-8-sig'))
-        if value['confirmed_free_plan'] is not True:
+        if not plan_confirmed(value):
             raise ValueError
         certificate = (private / 'supabase-ca.crt').resolve()
         if not certificate.is_file():
@@ -34,7 +34,7 @@ def read_admin(private):
 
 def set_budget(db, baseline):
     if type(baseline) is not int or not 0 <= baseline < MONTHLY_EGRESS_CEILING:
-        raise SentraError('Verified organization egress baseline must be below 4.5 GB.')
+        raise SentraError('Verified organization egress baseline must be below the approved monthly transfer ceiling.')
     # Never reset already-reserved usage when updating a baseline.
     db.execute('''insert into collector_private.egress_budget(month,baseline_bytes,verified_at)
         values (date_trunc('month',now())::date,%s,now()) on conflict (month)
