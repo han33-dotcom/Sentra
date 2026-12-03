@@ -70,6 +70,29 @@ Streamlit explorer (`viewer_app.main`, `readable_view`, `audit_view`) and reuse 
   or chart metric is chosen; without it, the buttons do the same.
 - Style and script addresses carry the deployed commit, so a deploy is never shown with a stale cache.
 
+## Wellness board and Reviewer (SEN-217)
+
+Both pages (`src/sentra/webapp/embedded.py`) show the same documents as Streamlit, built by the same code
+(`sentra.processing.board.render`, `sentra.reviewer.live.payload`/`render`), with the same captions.
+
+- **Who is shown.** The board lists only people the signed-in user may see individually. The Reviewer's
+  rows are individually visible people in the group scope (team view: current consent plus pilot
+  participants with no consent record; withdrawn or closed consent is left out). Its group figures are
+  computed on the server from group contributors and leave suppressed below k. Consent is re-read on
+  every request, so a withdrawal applies without a reload. Officers and reviewers are told that
+  minute-level detail stays with the Sentra team, since the explorer pages are team-only.
+- **No height limit.** Streamlit embeds them in a fixed-height iframe. Here the page shell embeds
+  `/p/<slug>/view` in a same-origin frame that `static/web.js` sizes to its content, also as the
+  Reviewer moves between its own views.
+- **Their own policy.** Only `/p/<slug>/view` has a different Content-Security-Policy: a nonce, new for
+  every response, on the one inline script; the pinned Chart.js file from cdnjs for the board; Google
+  Fonts; `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. Embedded data escapes every `<`,
+  so it cannot add a script. Every other response keeps the strict `'self'` policy plus
+  `frame-src 'self'`.
+- **Reload.** "Reload board" / "Reload reviewer" download the published board again; otherwise the
+  board is shared between requests for five minutes and the catalog is kept per user, as on the
+  explorer pages.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

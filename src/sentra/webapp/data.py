@@ -91,12 +91,13 @@ class WebData:
             for key in [k for k in self._kept if k[0] == email]:
                 del self._kept[key]
 
-    def _published(self, reader):
+    def _published(self, reader, refresh=False):
         """The published board, downloaded at most once per BOARD_SECONDS and shared between requests.
 
-        The download is charged to the requesting reader's egress reservation, as in Streamlit."""
+        The download is charged to the requesting reader's egress reservation, as in Streamlit. `refresh`
+        ("Reload board") downloads it again now."""
         with self._lock:
-            if self._board is None or self.clock() - self._board_at >= BOARD_SECONDS:
+            if refresh or self._board is None or self.clock() - self._board_at >= BOARD_SECONDS:
                 try:
                     board = reader._published_board()
                 except psycopg.Error:
@@ -104,16 +105,16 @@ class WebData:
                 self._board, self._board_at = board, self.clock()
             return copy.deepcopy(self._board)
 
-    def board(self, reader, access):
+    def board(self, reader, access, refresh=False):
         """People this user may see individually, as `ViewerReader.board`."""
-        board = self._published(reader)
+        board = self._published(reader, refresh)
         board['people'] = [p for p in board['people']
                            if isinstance(p, dict) and access.can_view_individual(p.get('id'))]
         return board
 
-    def group_board(self, reader, access):
+    def group_board(self, reader, access, refresh=False):
         """Group contributors only, as `ViewerReader.group_board`; callers aggregate, never list them."""
-        board = self._published(reader)
+        board = self._published(reader, refresh)
         board['people'] = [p for p in board['people']
                            if isinstance(p, dict) and access.group_contributors([p.get('id')])]
         return board

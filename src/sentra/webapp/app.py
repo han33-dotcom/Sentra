@@ -4,7 +4,7 @@ Run with `uvicorn sentra.webapp.app:create_app --factory --proxy-headers`. Every
 access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS, organization users from
 `org.org_users` and current consent. Signed-out, unknown and refused accounts receive no private content.
 Data pages arrive task by task (#216-#220); until then each page shows its heading only. The team data
-explorer (#216) is in `explorer.py`.
+explorer (#216) is in `explorer.py`; the Wellness board and Reviewer (#217) are in `embedded.py`.
 `app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import explorer
+from . import embedded, explorer
 from .pages import BY_SLUG, HOME, PAGES
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -31,7 +31,8 @@ MAX_FORM_BYTES = 8192
 UNAVAILABLE = 'The viewer is temporarily unavailable. Please try again later.'
 NOT_CONNECTED = 'Organization sign-in is not connected yet. Ask the operator to finish the viewer database connection.'
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
-       "font-src 'self'; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'")
+       "font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self' https://accounts.google.com; "
+       "frame-ancestors 'none'")
 
 
 def not_connected(email):
@@ -91,6 +92,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return refused
         if current.slug in explorer.VIEWS:
             return explorer_page(request, access, current)
+        if current.slug in embedded.SLUGS:
+            return embedded_page(request, access, current)
         return templates.TemplateResponse(request, 'page.html', shell(request, access, current))
 
     def explorer_refusal(request, access, current):
@@ -155,6 +158,47 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             status = 503
         return templates.TemplateResponse(request, 'explorer.html', shell(request, access, current, **values),
                                           status_code=status)
+
+    def embedded_values(request, access, current):
+        refresh = request.query_params.get('refresh') == '1'
+        with data.reader(access) as reader:
+            if current.slug == 'wellness-board':
+                return embedded.board(data, reader, access, refresh)[1]
+            return embedded.reviewer(data, reader, access, refresh)[1]
+
+    def embedded_page(request, access, current):
+        """Wellness board or Reviewer: captions here, the page itself in a frame sized to its content."""
+        if data is None:
+            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+                                              notice=NOT_CONNECTED), status_code=503)
+        values, status = {}, 200
+        try:
+            values = embedded_values(request, access, current)
+        except SentraError as error:
+            values, status = {'error': str(error)}, 400
+        except Exception:
+            values, status = {'error': explorer.STOPPED}, 503
+        return templates.TemplateResponse(request, 'embedded.html', shell(request, access, current, **values),
+                                          status_code=status)
+
+    @app.get('/p/{slug}/view', response_class=HTMLResponse)
+    def embedded_view(request: Request, slug: str):
+        """The rendered board or reviewer document, only inside the Sentra page (frame-ancestors 'self')."""
+        if slug not in embedded.SLUGS:
+            return message(request, 'Page not found.', 404)
+        access, refused = decide(request)
+        if refused:
+            return refused
+        if data is None:
+            return message(request, NOT_CONNECTED, 503)
+        try:
+            with data.reader(access) as reader:
+                page, policy = embedded.document(slug, data, reader, access)
+        except SentraError as error:
+            return message(request, str(error), 400)
+        except Exception:
+            return message(request, explorer.STOPPED, 503)
+        return HTMLResponse(page, headers={'Content-Security-Policy': policy, 'X-Frame-Options': 'SAMEORIGIN'})
 
     @app.get('/health')
     def health():
@@ -272,9 +316,14 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         except Exception:
             response = HTMLResponse(templates.get_template('message.html').render(title='Sentra', message=UNAVAILABLE),
                                     status_code=503)
+        # Only the embedded board/reviewer documents set their own policy and framing (`embedded.view_policy`).
+        own = (request.url.path.endswith('/view') and 'Content-Security-Policy' in response.headers
+               and response.headers.get('X-Frame-Options') == 'SAMEORIGIN')
         response.headers.update({
-            'Content-Security-Policy': CSP, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
-            'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+            'Content-Security-Policy': response.headers['Content-Security-Policy'] if own else CSP,
+            'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'SAMEORIGIN' if own else 'DENY',
+            'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
             'Cross-Origin-Opener-Policy': 'same-origin',
             'Cache-Control': 'public, max-age=3600' if request.url.path.startswith('/static/') else 'no-store',
         })
