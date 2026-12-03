@@ -1,0 +1,9 @@
+# HTTPS for the viewer web app (#215). Caddy obtains and renews the certificate automatically.
+{$SENTRA_WEB_DOMAIN} {
+	encode gzip
+	reverse_proxy web:8020
+	log {
+		output stdout
+		format console
+	}
+}
