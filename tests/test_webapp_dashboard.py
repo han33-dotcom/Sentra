@@ -1,0 +1,146 @@
+"""Navy demo dashboard (#232), the viewer's main page. Synthetic rows only.
+
+The reader hands every synthetic participant to every call, as if database scoping had failed, so the page
+itself must keep each user to the people they may see individually and to group figures with k contributors.
+"""
+import re
+from datetime import timedelta
+from unittest.mock import patch
+
+from sentra.processing.pipeline import ASSESSMENT_VERSION
+from sentra.webapp import dashboard
+from test_privacy_matrix import CAN_SEE, EVERYONE, board, consents, today
+from test_webapp_embedded import EmbeddedTestCase, EveryoneReader, ids
+
+
+def rich_board():
+    """The privacy-matrix board with night readings, a gap and one signal for p91."""
+    value = board()
+    for person in value['people']:
+        for day in person['days']:
+            day.update(sleep_hr=58, sleep_hr_b=56.0, spo2=96.5)
+    p91 = value['people'][0]
+    latest = p91['days'][-1]
+    latest.update(sleep=290, sleep_b=410, lvl='amber', f=['short_sleep'])
+    older = (today() - timedelta(days=9)).isoformat()
+    p91['days'].insert(0, {'d': older, 'lvl': 'green', 'sleep': 420, 'rhr': 55})
+    value['assessment_version'] = ASSESSMENT_VERSION
+    return value
+
+
+class DashboardTests(EmbeddedTestCase):
+    def setUp(self):
+        super().setUp()
+        patched = patch.object(dashboard, 'beirut_today', return_value=today())
+        patched.start()
+        self.addCleanup(patched.stop)
+        published = patch.object(EveryoneReader, '_published_board', side_effect=lambda: rich_board())
+        published.start()
+        self.addCleanup(published.stop)
+
+    def home(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        return response.text
+
+    def test_sign_in_opens_the_navy_dashboard_with_the_other_pages_linked(self):
+        self.sign_in('team@example.test')
+        text = self.home()
+        self.assertIn('<body class="navy">', text)
+        self.assertIn('<h1>Wellness dashboard</h1>', text)
+        self.assertIn('href="/p/daily-activity">All pages</a>', text)
+        self.assertIn('action="/logout"', text)
+        self.assertIn('href="/p/dashboard"', self.client.get('/p/trends').text)  # back from the other pages
+
+    def test_rows_are_only_people_this_user_may_see_individually(self):
+        for email, allowed in {**CAN_SEE, 'team@example.test': set(EVERYONE) - {'p97'}}.items():
+            with self.subTest(user=email):
+                self.sign_in(email)
+                self.assertEqual(ids(self.home()), allowed)
+
+    def test_group_only_sharing_shows_no_rows_and_says_so(self):
+        EveryoneReader.consents = consents({'p91': ('org-a', 'group_only', False)})
+        self.sign_in('officer@a.test')
+        text = self.home()
+        self.assertEqual(ids(text), set())
+        self.assertIn(dashboard.NOBODY, text)
+
+    def test_missing_days_stay_empty(self):
+        self.sign_in('officer@a.test')
+        text = self.home()
+        cells = re.findall(r'class="nv-cell([^"]*)" title="p91 · ([0-9-]+): ([^"]+)"', text)
+        self.assertEqual(len(cells), dashboard.DAYS)
+        filled = {d for kind, d, _ in cells if ' on' in kind}
+        expected = {(today() - timedelta(days=n)).isoformat() for n in (9, 2, 1)}
+        self.assertEqual(filled, expected)
+        self.assertIn('3/30', text)
+
+    def test_group_trends_keep_devices_apart_and_need_k_contributors(self):
+        self.sign_in('officer@a.test')  # contributors p91-p95: exactly five Fitbit people
+        text = self.home()
+        self.assertEqual(text.count('<svg class="chart"'), len(dashboard.MEASURES))
+        self.assertIn('data-series="Fitbit"', text)
+        self.assertNotIn('data-series="WHOOP"', text)
+        self.assertIn("Group&#39;s usual level", text)
+        EveryoneReader.consents = consents({'p95': ('org-a', 'group_only', True)})  # one withdrawal: four left
+        text = self.home()
+        self.assertEqual(text.count('<svg class="chart"'), 0)
+        self.assertEqual(text.count('Not shown: no device has 5 or more people'), len(dashboard.MEASURES))
+
+    def test_sleep_is_drawn_in_hours(self):
+        self.sign_in('team@example.test')
+        text = self.home()
+        values = re.findall(r'data-series="Fitbit" data-value="([0-9.]+)"><title>[^<]*Sleep \(h\)', text)
+        self.assertTrue(values)
+        self.assertTrue(all(5 < float(v) < 8 for v in values))
+
+    def test_worth_a_look_shows_the_board_signal_with_its_usual_value_and_response_path(self):
+        self.sign_in('officer@a.test')
+        text = self.home()
+        self.assertIn('Slept less than 6 hours', text)
+        self.assertIn('4 h 50 min <span>usual 6 h 50 min</span>', text)
+        self.assertIn('Provisional', text)
+        self.assertIn(dashboard.RESPONSE, text)
+
+    def test_signals_from_older_rules_are_not_shown(self):
+        old = rich_board()
+        old['assessment_version'] = 'older'
+        with patch.object(EveryoneReader, '_published_board', side_effect=lambda: old):
+            self.sign_in('officer@a.test')
+            text = self.home()
+        self.assertNotIn('Slept less than 6 hours', text)
+        self.assertIn('older rules', text)
+
+    def test_status_strip_counts_and_staleness(self):
+        self.sign_in('team@example.test')
+        text = self.home()
+        self.assertIn('Data through', text)
+        self.assertIn('Fitbit connected', text)
+        self.assertNotIn('No new processed data', text)
+        stale = rich_board()
+        for person in stale['people']:
+            person['days'] = [{**d, 'd': (today() - timedelta(days=12)).isoformat()} for d in person['days'][:1]]
+        with patch.object(EveryoneReader, '_published_board', side_effect=lambda: stale):
+            text = self.client.get('/p/dashboard', params={'refresh': '1'}).text
+        self.assertIn('No new processed data since', text)
+
+    def test_organization_users_see_small_connection_counts_as_below_k(self):
+        EveryoneReader.consents = consents({'p95': ('org-a', 'group_only', True)})
+        self.sign_in('officer@a.test')
+        self.assertRegex(self.home(), r'Fitbit connected</span><strong>&lt;5</strong>')
+
+    def test_wellness_wording_only(self):
+        self.sign_in('team@example.test')
+        text = self.home().lower()
+        for word in ('diagnosed', 'disease', 'apnea', 'risk score', 'predict'):
+            self.assertNotIn(word, text)
+        self.assertIn('not a medical assessment or diagnosis', text)
+
+    def test_read_failure_shows_the_message_and_no_data(self):
+        from sentra.shared import CapacityStop
+        with patch.object(EveryoneReader, '_published_board', side_effect=CapacityStop('Viewer egress allowance is unavailable.')):
+            self.sign_in('team@example.test')
+            response = self.client.get('/')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('egress allowance', response.text)
+        self.assertEqual(ids(response.text), set())

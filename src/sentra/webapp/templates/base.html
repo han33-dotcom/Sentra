@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/static/web.css?v={{ version }}">
 <script src="/static/web.js?v={{ version }}" defer></script>
 </head>
-<body>
+<body{% block body_class %}{% endblock %}>
 {% block body %}{% endblock %}
 </body>
 </html>
