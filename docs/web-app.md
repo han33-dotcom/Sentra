@@ -61,7 +61,7 @@ docker compose -f docker-compose.web.yml up -d --build
 
 Then open `http://localhost:8020`. The Google client must list `http://localhost:8020/auth/callback`.
 `/health` returns `{"status": "ok", "commit": ...}` and nothing private; it is the only route that
-answers on any host, so container health checks work. Hosting on AWS is SEN-215.
+answers on any host, so container health checks work. Hosting on AWS: [aws-hosting.md](aws-hosting.md).
 
 Behind a reverse proxy, uvicorn must trust the proxy's forwarded headers, otherwise every request is
 seen as plain HTTP and refused: set `FORWARDED_ALLOW_IPS` to the proxy's address (SEN-215).

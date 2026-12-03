@@ -74,4 +74,5 @@ Tasks belong in [GitHub Issues](https://github.com/han33-dotcom/Sentra/issues); 
 - [viewer redesign plan](viewer-redesign-plan.md)
 - [viewer redesign validation](viewer-redesign-validation.md)
 - [viewer web app](web-app.md)
+- [viewer web app hosting on AWS](aws-hosting.md)
 - [wellness board](wellness-board.md)
