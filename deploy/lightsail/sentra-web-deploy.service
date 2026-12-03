@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy the latest main of the Sentra viewer web app
+Description=Deploy the followed branch (main by default) of the Sentra viewer web app
 After=network-online.target docker.service
 Wants=network-online.target
 

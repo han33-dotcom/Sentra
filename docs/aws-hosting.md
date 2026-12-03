@@ -60,9 +60,28 @@ Fill these in when the instance is created; they are part of SEN-215's acceptanc
 8. **Check:** open `https://<address>/health` — it shows `{"status":"ok","commit":"<main commit>"}`.
    `http://` redirects to `https://`. Sign in with a team account.
 
+## Which branch the instance follows
+
+By default the instance follows `main` (released work only). While the web app is still being copied
+from Streamlit and nobody relies on it, it follows `develop` (decided 2026-12-03), so every merged task
+appears within 5 minutes without a release. This is set by a systemd drop-in on the instance:
+
+```text
+sudo mkdir -p /etc/systemd/system/sentra-web-deploy.service.d
+printf '[Service]
+Environment=BRANCH=develop
+' | sudo tee /etc/systemd/system/sentra-web-deploy.service.d/branch.conf
+sudo systemctl daemon-reload
+```
+
+To follow `main` again (planned before officers use the app, SEN-221): remove that file, run
+`sudo systemctl daemon-reload`, then `sudo systemctl start sentra-web-deploy`. When run by hand,
+`setup.sh` and `deploy.sh` take the same `BRANCH=` variable.
+
 ## Operating
 
-- **Deploys:** merge a release into `main`; the instance picks it up within 5 minutes. To deploy now:
+- **Deploys:** merge into the followed branch (see above); the instance picks it up within 5 minutes.
+  Only one deploy runs at a time; an overlapping run is skipped. To deploy now:
   `sudo systemctl start sentra-web-deploy`. Logs: `journalctl -u sentra-web-deploy`.
 - **App logs:** `sudo docker compose -f /opt/sentra/deploy/lightsail/docker-compose.yml logs --tail 100 web`.
 - **Roll back:** a failed health check rolls back by itself. To pin an older release, revert it on

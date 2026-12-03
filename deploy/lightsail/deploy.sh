@@ -4,6 +4,10 @@
 # and no inbound SSH is needed. A failed build or health check returns to the previous commit.
 set -euo pipefail
 
+# One deploy at a time: the timer and a manual or setup.sh run must never overlap.
+exec 9>/run/sentra-web-deploy.lock
+flock -n 9 || { echo "sentra-web-deploy: another deploy is running; skipped"; exit 0; }
+
 REPO_DIR=${REPO_DIR:-/opt/sentra}
 BRANCH=${BRANCH:-main}
 COMPOSE=(docker compose -f "$REPO_DIR/deploy/lightsail/docker-compose.yml")
