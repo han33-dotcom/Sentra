@@ -25,7 +25,7 @@ Fill these in when the instance is created; they are part of SEN-215's acceptanc
 | Firewall | 80 and 443 open; 22 only from Lightsail browser SSH |
 | Snapshots | automatic daily snapshot at 01:00 UTC (small extra storage charge) |
 | Paid by | AWS promotional credits until _expiry date to record_; then _who pays_ |
-| Web address | _to record_ |
+| Web address | `https://18-153-144-142.sslip.io` (free wildcard DNS that maps the name to the static IP; no domain to buy or renew). If the static IP changes, the address changes, and the Google redirect URI and `SENTRA_WEB_ORIGIN` must change with it. |
 
 ## One-time setup (needs the AWS account and a domain)
 
@@ -34,8 +34,9 @@ Fill these in when the instance is created; they are part of SEN-215's acceptanc
 2. **Static IP** (done). Networking → Create static IP → attach to `sentra-web`.
 3. **Firewall** (done; instance → Networking → IPv4 firewall): allow HTTP 80 and HTTPS 443. For SSH 22,
    choose **Restrict to Lightsail browser SSH** (or the team's fixed IPs). No other ports.
-4. **Web address.** Add a DNS `A` record for the chosen name (for example `viewer.<domain>`) pointing to
-   the static IP. Caddy cannot get a certificate until this resolves.
+4. **Web address** (done). `18-153-144-142.sslip.io` already resolves to the static IP, so no DNS
+   record is needed. With an own domain later, add an `A` record to the static IP and update the
+   Google redirect URI, `SENTRA_WEB_DOMAIN` and `SENTRA_WEB_ORIGIN`.
 5. **Google sign-in.** In the Google Cloud project used for sign-in, create an OAuth client of type
    *Web application* with redirect URI `https://<address>/auth/callback`. Do not reuse the Streamlit
    client; the two apps should be revocable separately.
