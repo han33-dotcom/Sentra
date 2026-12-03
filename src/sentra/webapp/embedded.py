@@ -38,6 +38,19 @@ def view_policy(nonce, slug):
             "img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 
 
+# The frame is sized to its content (`static/web.js`), so a page that fills its own window (the reviewer's
+# `body{min-height:100%}`) would grow the frame on every resize, opening an empty gap. Inside the frame the
+# page is only as tall as its content.
+FRAME_STYLE = '<style>html,body{min-height:0!important;height:auto!important}</style>'
+
+
+def fit_frame(page):
+    """Add FRAME_STYLE just before the page's own first stylesheet (its `!important` wins either way)."""
+    if '<style>' not in page:
+        raise ValueError('embedded page must have a stylesheet')
+    return page.replace('<style>', FRAME_STYLE + '<style>', 1)
+
+
 def with_nonce(page, nonce):
     """Mark the document's one inline script. Embedded data escapes every '<', so it cannot add another."""
     if page.count('<script>') != 1:
@@ -98,4 +111,4 @@ def document(slug, data, reader, access):
         page = render_board(board(data, reader, access)[0])
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])
-    return with_nonce(page, nonce), view_policy(nonce, slug)
+    return with_nonce(fit_frame(page), nonce), view_policy(nonce, slug)

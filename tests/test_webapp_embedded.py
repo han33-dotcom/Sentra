@@ -196,6 +196,15 @@ class ViewDocumentTests(EmbeddedTestCase):
                 self.assertEqual(first.headers['cache-control'], 'no-store')
                 self.assertEqual(embedded.CHART_JS in policy, slug == 'wellness-board')
 
+    def test_embedded_page_is_only_as_tall_as_its_content(self):
+        # The reviewer's body{min-height:100%} grew the self-sizing frame without end (#217 follow-up).
+        self.sign_in('team@example.test')
+        for slug in embedded.SLUGS:
+            with self.subTest(slug=slug):
+                text = self.view(slug).text
+                self.assertEqual(text.count(embedded.FRAME_STYLE), 1)
+                self.assertLess(text.index(embedded.FRAME_STYLE), text.index('<script'))
+
     def test_shell_keeps_the_strict_policy_and_allows_only_same_origin_frames(self):
         self.sign_in('team@example.test')
         shell = self.client.get('/p/reviewer')

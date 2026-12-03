@@ -9,13 +9,24 @@ document.addEventListener('change', function (event) {
 
 // Wellness board and Reviewer (#217): the embedded page is as tall as its content, so there is no inner
 // scroll bar and no fixed height. Same origin, so the frame's document can be measured as it changes.
+// A page whose height follows its window would grow with every resize; after a run of growth by the same
+// amount the frame stops following it (and keeps its last height) instead of growing without end.
 function fitFrame(frame) {
   try {
     var root = frame.contentDocument && frame.contentDocument.documentElement;
-    if (root) { frame.style.height = Math.ceil(root.getBoundingClientRect().height) + 'px'; }
+    if (!root || frame.dataset.fitStopped) { return; }
+    var height = Math.ceil(root.getBoundingClientRect().height);
+    var previous = parseInt(frame.style.height, 10) || 0;
+    var step = height - previous;
+    frame.dataset.fitRun = (step > 0 && String(step) === frame.dataset.fitStep) ? String(+frame.dataset.fitRun + 1) : '0';
+    frame.dataset.fitStep = String(step);
+    if (+frame.dataset.fitRun >= 5) { frame.dataset.fitStopped = '1'; return; }
+    frame.style.height = height + 'px';
   } catch (error) { /* not loaded yet */ }
 }
 function watchFrame(frame) {
+  delete frame.dataset.fitStopped;
+  frame.dataset.fitRun = '0';
   fitFrame(frame);
   var root = frame.contentDocument && frame.contentDocument.documentElement;
   if (root && window.ResizeObserver) { new ResizeObserver(function () { fitFrame(frame); }).observe(root); }
