@@ -46,7 +46,10 @@ Fill these in when the instance is created; they are part of SEN-215's acceptanc
    sudo nano /etc/sentra-web/web.env        # from deploy/lightsail/web.env.example
    sudo nano /etc/sentra-web/viewer.toml    # the hosted viewer's secrets TOML (its [viewer] table)
    ```
-   `SENTRA_WEB_TEAM_EMAILS` must equal `allowed_emails` in `viewer.toml`.
+   `SENTRA_WEB_TEAM_EMAILS` must equal `allowed_emails` in `viewer.toml`. Both files are mode 600;
+   `setup.sh` gives `viewer.toml` to the app's container user (uid 10001), which must read it, and
+   keeps `web.env` root-only (Docker reads it). Without that, the app stops at start-up and the deploy
+   rolls back.
 7. **Install and start:**
    ```text
    curl -fsSLO https://raw.githubusercontent.com/han33-dotcom/Sentra/main/deploy/lightsail/setup.sh
