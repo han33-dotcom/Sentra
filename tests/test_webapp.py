@@ -41,7 +41,7 @@ class FakeGoogle:
 def settings(**changes):
     from sentra.webapp.settings import WebSettings
     values = dict(origin=ORIGIN, session_secret='s' * 48, google_client_id='client.apps.googleusercontent.com',
-                  google_client_secret='synthetic-client-secret', team_emails=TEAM, commit='abc1234')
+                  google_client_secret='example-client-secret', team_emails=TEAM, commit='abc1234')
     values.update(changes)
     return WebSettings(**values)
 
@@ -238,7 +238,7 @@ class SettingsTests(unittest.TestCase):
     def environment(self, **changes):
         values = {'SENTRA_WEB_ORIGIN': ORIGIN, 'SENTRA_WEB_SESSION_SECRET': 'x' * 48,
                   'SENTRA_WEB_GOOGLE_CLIENT_ID': 'client.apps.googleusercontent.com',
-                  'SENTRA_WEB_GOOGLE_CLIENT_SECRET': 'synthetic-client-secret',
+                  'SENTRA_WEB_GOOGLE_CLIENT_SECRET': 'example-client-secret',
                   'SENTRA_WEB_TEAM_EMAILS': 'Team@Example.test, second@example.test'}
         values.update(changes)
         return {k: v for k, v in values.items() if v is not None}
@@ -267,11 +267,11 @@ class SettingsTests(unittest.TestCase):
                 with self.assertRaises(SentraError) as raised:
                     load_settings(self.environment(**changes))
                 self.assertNotIn('short-secret', str(raised.exception))
-                self.assertNotIn('synthetic-client-secret', str(raised.exception))
+                self.assertNotIn('example-client-secret', str(raised.exception))
 
     def test_secrets_never_appear_in_the_settings_text(self):
         text = repr(settings())
-        self.assertNotIn('synthetic-client-secret', text)
+        self.assertNotIn('example-client-secret', text)
         self.assertNotIn('s' * 48, text)
 
 
