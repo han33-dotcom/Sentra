@@ -10,6 +10,7 @@ class Page:
 
 
 PAGES = (
+    Page('dashboard', 'Dashboard', 232),
     Page('daily-activity', 'Daily activity', 216),
     Page('sleep', 'Sleep', 216),
     Page('workouts', 'Workouts', 216),
@@ -23,4 +24,4 @@ PAGES = (
     Page('reports', 'Reports', 220),
 )
 BY_SLUG = {page.slug: page for page in PAGES}
-HOME = PAGES[0]  # Streamlit opens on Daily activity
+HOME = PAGES[0]  # the navy demo dashboard (#232); Streamlit opened on Daily activity

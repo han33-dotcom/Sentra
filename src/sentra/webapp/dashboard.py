@@ -1,0 +1,190 @@
+"""Navy demo dashboard (#232): the viewer's main page, one screen that shows Sentra's collected data.
+
+The reviewer redesign overview (#169, walkthrough 1) reduced to the medical advisor's consultation notes:
+- a status strip (latest measurement day, board publication, connected participants per device);
+- "Data collected": one row per individually visible participant code, one cell per day; a day without
+  processed readings stays empty and nothing is filled in;
+- group trends per device (Fitbit and WHOOP are never pooled) for sleep, resting heart rate, heart rate
+  during sleep and blood oxygen, with the group's usual level; a device-day below k contributors is left out;
+- "Worth a look": the board's own provisional signals in the last seven days, with the response path.
+
+Everything comes from the published board and the same access decisions as the other pages
+(`embedded.organization`): group figures from group contributors, rows only for people this user may see
+individually. Board values pass through unchanged; the page computes no new rule. Wellness wording only.
+"""
+from datetime import timedelta
+from statistics import median
+
+from ..access import K_ANONYMITY, publishable
+from ..curated import stamp
+from ..observations import SIGNALS
+from ..organization import KNOWN_DEVICES, is_number, latest_group_day, shown_count, valid_days
+from ..processing.board import FIELDS
+from ..processing.pipeline import ASSESSMENT_VERSION
+from . import charts
+from .embedded import organization
+from .explorer import beirut_today
+
+SLUGS = ('dashboard',)
+MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+DAYS = 30  # coverage and trend window, ending on the latest measurement day
+RECENT = 7  # "Worth a look" window
+STALE_DAYS = 2  # older than this, the strip says no new data has arrived
+PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
+DEVICE_COLORS = {'Fitbit': '#4fa8ff', 'WHOOP': '#9d8cff'}
+READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
+# board key, title, unit, usual-level key, scale from the board unit, decimals
+MEASURES = (
+    ('sleep', 'Sleep', 'h', 'sleep_b', 1 / 60, 1),
+    ('rhr', 'Resting heart rate', 'bpm', 'rhr_b', 1, 0),
+    ('sleep_hr', 'Heart rate during sleep', 'bpm', 'sleep_hr_b', 1, 0),
+    ('spo2', 'Blood oxygen at night', '%', None, 1, 1),
+)
+INTRO = ("Wellness information from participants' own wearables, compared with each person's usual pattern. "
+         'Not a medical assessment or diagnosis.')
+RESPONSE = ('What to do: recheck the readings and talk with the person; share sleep and lifestyle feedback; if a '
+            'change persists or the person feels unwell, suggest a review with a physician.')
+FOOTER = ('Missing or unusable readings are shown as missing, never filled in. Group figures need at least '
+          f'{K_ANONYMITY} contributors per device and day. Signals use provisional rules pending medical sign-off.')
+NOBODY = 'No participant has shared individual details with you, so only group figures are shown.'
+
+
+def duration(minutes):
+    minutes = round(minutes)
+    return f'{minutes // 60} h {minutes % 60:02d} min'
+
+
+def reading(value, unit):
+    if not is_number(value):
+        return '—'
+    return duration(value) if unit == 'min' else f'{value:g} {unit}'
+
+
+def label(iso):
+    """'3 Nov' for an ISO day."""
+    return f'{int(iso[8:])} {MONTHS[int(iso[5:7]) - 1]}'
+
+
+def window(end, days):
+    return [(end - timedelta(days=offset)).isoformat() for offset in reversed(range(days))]
+
+
+def status(group, enrolled, people, catalog, access, today):
+    """The strip: latest day, publication time, staleness and connected people per device."""
+    latest = latest_group_day(people)
+    published = stamp(group.get('built_at'))
+    connected = {}
+    for row in catalog:
+        device = PROVIDERS.get(row.get('provider'))
+        if device and row.get('authorization_status') == 'authorized':
+            connected.setdefault(device, set()).add(row['participant_id'])
+
+    def count(value):
+        return str(value if access.is_team else shown_count(value))
+
+    tiles = [{'label': 'Data through', 'value': latest.strftime('%d %b %Y') if latest else 'No data yet'},
+             {'label': 'Last update', 'value': published.strftime('%d %b, %H:%M') if published else 'Not supplied'},
+             {'label': 'Participants', 'value': str(len(enrolled))}]
+    tiles += [{'label': f'{device} connected', 'value': count(len(ids)), 'device': device}
+              for device, ids in sorted(connected.items())]
+    stale = None
+    if latest is None:
+        stale = 'No processed measurements are published yet.'
+    elif (today - latest).days > STALE_DAYS:
+        stale = (f'No new processed data since {latest.strftime("%d %b")}. Collection runs nightly at 00:00 and '
+                 'the board updates at 01:30 (Beirut).')
+    return latest, tiles, stale
+
+
+def coverage(shown, days):
+    """One row per visible person: which days have any processed reading. Missing days stay empty."""
+    rows = []
+    for person in shown:
+        present = {d['d'] for d in valid_days(person) if any(is_number(d.get(k)) for k in READINGS)}
+        cells = [{'d': d, 'has': d in present} for d in days]
+        rows.append({'id': person['id'], 'device': person.get('device') if person.get('device') in KNOWN_DEVICES
+                     else 'Unknown', 'cells': cells, 'count': sum(c['has'] for c in cells)})
+    return rows
+
+
+def group_series(people, key, usual_key, scale, decimals, days):
+    """Per device and day: the median reading and the median usual level, each only with k contributors."""
+    by_device = {}
+    for person in people:
+        device = person.get('device')
+        if device not in KNOWN_DEVICES:  # unknown devices may measure differently; never pooled
+            continue
+        slots = by_device.setdefault(device, {d: ([], []) for d in days})
+        for day in valid_days(person):
+            if day['d'] in slots:
+                if is_number(day.get(key)):
+                    slots[day['d']][0].append(day[key])
+                if usual_key and is_number(day.get(usual_key)):
+                    slots[day['d']][1].append(day[usual_key])
+    rows, hidden = [], {}
+    for device in sorted(by_device):
+        series = []
+        for d in days:
+            values, usual = by_device[device][d]
+            value = round(median(values) * scale, decimals) if publishable(len(values)) else None
+            base = round(median(usual) * scale, decimals) if value is not None and publishable(len(usual)) else None
+            series.append({'d': d, 'value': value, 'baseline': base, 'series': device})
+        if any(r['value'] is not None for r in series):  # a device never at k is not listed at all
+            rows += series
+            hidden[device] = sum(r['value'] is None for r in series)
+    return rows, hidden
+
+
+def trends(people, days):
+    cards = []
+    for key, title, unit, usual_key, scale, decimals in MEASURES:
+        rows, hidden = group_series(people, key, usual_key, scale, decimals, days)
+        card = {'title': title, 'unit': unit, 'chart': None, 'devices': sorted(hidden)}
+        if rows:
+            card['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=170,
+                                         colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
+                                         alt=f'Group {title.lower()} by day, per device')
+        cards.append(card)
+    return cards
+
+
+def worth_a_look(shown, days, assessment_version):
+    """The board's own signals in the last RECENT days for visible people; newest first."""
+    if assessment_version != ASSESSMENT_VERSION:
+        return [], 'Signals are not shown for a board published under older rules.'
+    recent = set(days[-RECENT:])
+    items = []
+    for person in shown:
+        for day in valid_days(person):
+            if day['d'] not in recent:
+                continue
+            for flag in day.get('f') or ():
+                if flag not in SIGNALS:
+                    continue
+                _, wording, value_key, usual_key, _, unit = SIGNALS[flag]
+                items.append({'id': person['id'], 'device': person.get('device'), 'd': day['d'], 'day': label(day['d']),
+                              'what': wording,
+                              'value': reading(day.get(value_key), unit),
+                              'usual': reading(day.get(usual_key or f'{value_key}_b'), unit),
+                              'level': 'red' if day.get('lvl') == 'red' else 'amber'})
+    items.sort(key=lambda i: (i['d'], i['id']), reverse=True)
+    return items, None
+
+
+def dashboard(data, reader, access, query, refresh=False):
+    """Values for `dashboard.html`."""
+    group, enrolled, scope, people, catalog = organization(data, reader, access, refresh)
+    today = beirut_today()
+    latest, tiles, stale = status(group, enrolled, people, catalog, access, today)
+    end = max(latest, today - timedelta(days=1)) if latest else today - timedelta(days=1)
+    days = window(end, DAYS)
+    shown = sorted((p for p in people if access.can_view_individual(p.get('id'))), key=lambda p: p['id'])
+    look, look_note = worth_a_look(shown, days, group.get('assessment_version'))
+    return {'intro': INTRO, 'k': K_ANONYMITY, 'tiles': tiles, 'stale': stale, 'days': days,
+            'labels': {d: label(d) for d in days[::-7]}, 'first': label(days[0]), 'last': label(days[-1]),
+            'coverage': coverage(shown, days),
+            'nobody': None if shown else NOBODY, 'trends': trends(people, days),
+            'look': look, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER}
+
+
+PAGES = {'dashboard': dashboard}

@@ -108,6 +108,29 @@ values, personal baselines and the publishable end date are the Streamlit ones.
   ticks for the person's usual value, one colour per device, empty days left empty.
 - "Reload overview/profiles/trends" downloads the published board again and re-reads the catalog.
 
+## Main dashboard (SEN-232)
+
+Signing in opens **Dashboard**, a navy page for the 7 December demo (`webapp/dashboard.py`,
+`templates/dashboard.html`). It is the reviewer redesign overview (#169, walkthrough 1) reduced to the
+medical advisor's consultation notes; the other pages stay reachable through **All pages**.
+
+- **Status strip:** latest measurement day, board publication time, participants, and connected
+  participants per device. Organization users see small connection counts as `<k`. After two days without
+  new processed data the page says so.
+- **Data collected:** one row per individually visible participant code (no names) and one cell per day for
+  the last 30 days. A cell is filled when the board has any processed reading that day; missing days stay
+  empty. Group-only participants never appear as rows.
+- **Group trends:** sleep (hours), resting heart rate, heart rate during sleep and blood oxygen at night, as
+  daily medians per device (Fitbit and WHOOP are never pooled), with the median of contributors' own usual
+  level as grey ticks. A device-day with fewer than k contributors is left out, and a device that never
+  reaches k is not drawn. The value axis fits the data instead of starting at zero.
+- **Worth a look:** the board's own signals (`f`) in the last 7 days for individually visible people, with
+  the reading and usual value, marked provisional, followed by the response path (recheck and talk, sleep and
+  lifestyle feedback, suggest a physician review). Signals from a board under older rules are not shown. The
+  page computes no new rule and changes no threshold.
+
+Blood pressure and ECG/rhythm, which the advisor listed as priorities, are not collected and are not shown.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

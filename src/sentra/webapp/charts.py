@@ -134,14 +134,18 @@ SERIES = ('#4c78a8', '#f58518', '#54a24b', '#e45756')  # Altair's default catego
 USUAL = '#a59fb0'
 
 
-def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Daily values'):
+def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Daily values', colors=None,
+          usual_label='Own baseline', zero=True):
     """`trend_chart` (#218): one dot per daily value on a full date axis (empty days stay empty), optional grey
-    ticks for the person's own baseline, and one colour per series (device) with a legend when `color` is None."""
+    ticks for the person's own baseline, and one colour per series (device) with a legend when `color` is None.
+    `colors` fixes a series' colour by name; `usual_label` names the grey ticks in their tooltips; `zero=False`
+    fits the value axis to the data instead of starting it at zero."""
     days = list(dict.fromkeys(r['d'] for r in rows))
     shown = [r for r in rows if r['value'] is not None]
     usual = [r for r in rows if baseline and r.get('baseline') is not None]
     numbers = [r['value'] for r in shown] + [r['baseline'] for r in usual]
-    parts, y = _frame(height, min([0.0] + numbers), max([0.0] + numbers), f'{label} ({unit})')
+    floor = [0.0] if zero or not numbers else []
+    parts, y = _frame(height, min(floor + numbers), max(floor + numbers), f'{label} ({unit})')
     width = WIDTH - LEFT - RIGHT
     band = width / max(1, len(days))
     stride = max(1, math.ceil(len(days) * 44 / width))
@@ -156,10 +160,10 @@ def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Dai
     for r in usual:
         parts.append(f'<line class="usual" x1="{x(r["d"]) - 7:.1f}" x2="{x(r["d"]) + 7:.1f}" y1="{y(r["baseline"]):.1f}" '
                      f'y2="{y(r["baseline"]):.1f}" stroke="{USUAL}" stroke-width="2" data-date="{escape(r["d"])}" '
-                     f'data-usual="{exact(r["baseline"])}"><title>Date in Beirut: {escape(r["d"])} · Own baseline '
+                     f'data-usual="{exact(r["baseline"])}"><title>Date in Beirut: {escape(r["d"])} · {escape(usual_label)} '
                      f'({escape(unit)}): {exact(r["baseline"])}</title></line>')
     names = list(dict.fromkeys(r.get('series', 'Value') for r in shown))
-    colours = {name: color or SERIES[i % len(SERIES)] for i, name in enumerate(names)}
+    colours = {name: color or (colors or {}).get(name) or SERIES[i % len(SERIES)] for i, name in enumerate(names)}
     for r in shown:
         name = r.get('series', 'Value')
         parts.append(f'<circle cx="{x(r["d"]):.1f}" cy="{y(r["value"]):.1f}" r="4.5" fill="{colours[name]}" '
