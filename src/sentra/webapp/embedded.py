@@ -60,7 +60,7 @@ def board(data, reader, access, refresh=False):
 
 
 def organization(data, reader, access, refresh=False):
-    """`organization_data`: (group board, scope, group people, group catalog) for this user."""
+    """`organization_data`: (group board, enrolled, scope, group people, group catalog) for this user."""
     email = access.email
     if access.is_team:
         catalog = data.kept((email, 'catalog'), reader.catalog, refresh=refresh)  # the explorer's team catalog
@@ -70,18 +70,18 @@ def organization(data, reader, access, refresh=False):
     group = data.group_board(reader, access, refresh=refresh)
     if access.is_team:
         # Withdrawn or closed consent leaves the team view too; pilot participants have no consent record.
-        _, scope = team_scope({r['participant_id'] for r in catalog} | {p.get('id') for p in group['people']},
+        enrolled, scope = team_scope({r['participant_id'] for r in catalog} | {p.get('id') for p in group['people']},
                               data.org_rows(email)[1])
     else:
-        scope = set(access.contributors)
+        enrolled = scope = set(access.contributors)
     people = [p for p in group['people'] if p.get('id') in scope and access.group_contributors([p.get('id')])]
     catalog = [r for r in catalog if r['participant_id'] in scope and access.group_contributors([r['participant_id']])]
-    return group, scope, people, catalog
+    return group, enrolled, scope, people, catalog
 
 
 def reviewer(data, reader, access, refresh=False):
     """`reviewer_page`: the payload (rows only for individually visible people) and its captions."""
-    group, scope, group_people, catalog = organization(data, reader, access, refresh)
+    group, _, scope, group_people, catalog = organization(data, reader, access, refresh)
     people = [p for p in group_people if access.can_view_individual(p.get('id'))]
     shown = {p['id'] for p in people}
     viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'

@@ -128,3 +128,47 @@ def timeline(values, height=260, alt='Returned values over time'):
                      f'data-time="{escape(value["time"])}" data-value="{exact(value["value"])}">'
                      f'<title>{escape(value["time"])}: {exact(value["value"])}</title></circle>')
     return _svg(parts, height, alt)
+
+
+SERIES = ('#4c78a8', '#f58518', '#54a24b', '#e45756')  # Altair's default category colours (group trends)
+USUAL = '#a59fb0'
+
+
+def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Daily values'):
+    """`trend_chart` (#218): one dot per daily value on a full date axis (empty days stay empty), optional grey
+    ticks for the person's own baseline, and one colour per series (device) with a legend when `color` is None."""
+    days = list(dict.fromkeys(r['d'] for r in rows))
+    shown = [r for r in rows if r['value'] is not None]
+    usual = [r for r in rows if baseline and r.get('baseline') is not None]
+    numbers = [r['value'] for r in shown] + [r['baseline'] for r in usual]
+    parts, y = _frame(height, min([0.0] + numbers), max([0.0] + numbers), f'{label} ({unit})')
+    width = WIDTH - LEFT - RIGHT
+    band = width / max(1, len(days))
+    stride = max(1, math.ceil(len(days) * 44 / width))
+
+    def x(day):
+        return LEFT + band * (days.index(day) + .5)
+
+    for index, day in enumerate(days):
+        if index % stride == 0:
+            parts.append(f'<text x="{x(day):.1f}" y="{TOP + height + 16}" text-anchor="middle">{escape(day[5:])}</text>')
+    parts.append(f'<text x="{LEFT + width / 2:.1f}" y="{TOP + height + 38}" text-anchor="middle">Date · Asia/Beirut</text>')
+    for r in usual:
+        parts.append(f'<line class="usual" x1="{x(r["d"]) - 7:.1f}" x2="{x(r["d"]) + 7:.1f}" y1="{y(r["baseline"]):.1f}" '
+                     f'y2="{y(r["baseline"]):.1f}" stroke="{USUAL}" stroke-width="2" data-date="{escape(r["d"])}" '
+                     f'data-usual="{exact(r["baseline"])}"><title>Date in Beirut: {escape(r["d"])} · Own baseline '
+                     f'({escape(unit)}): {exact(r["baseline"])}</title></line>')
+    names = list(dict.fromkeys(r.get('series', 'Value') for r in shown))
+    colours = {name: color or SERIES[i % len(SERIES)] for i, name in enumerate(names)}
+    for r in shown:
+        name = r.get('series', 'Value')
+        parts.append(f'<circle cx="{x(r["d"]):.1f}" cy="{y(r["value"]):.1f}" r="4.5" fill="{colours[name]}" '
+                     f'data-date="{escape(r["d"])}" data-series="{escape(name)}" data-value="{exact(r["value"])}">'
+                     f'<title>Date in Beirut: {escape(r["d"])} · {escape(name)} · {escape(label)} ({escape(unit)}): '
+                     f'{exact(r["value"])}</title></circle>')
+    if color is None and names:
+        for i, name in enumerate(names):
+            left = LEFT + 110 * i
+            parts.append(f'<circle cx="{left + 5}" cy="{TOP - 2}" r="4.5" fill="{colours[name]}"/>'
+                         f'<text x="{left + 14}" y="{TOP + 2}">{escape(name)}</text>')
+    return _svg(parts, height, alt)
