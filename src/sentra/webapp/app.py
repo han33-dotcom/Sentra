@@ -3,15 +3,16 @@
 Run with `uvicorn sentra.webapp.app:create_app --factory --proxy-headers`. Every request re-resolves
 access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS, organization users from
 `org.org_users` and current consent. Signed-out, unknown and refused accounts receive no private content.
-Data pages arrive task by task (#216-#220); until then each page shows its heading only.
+Data pages arrive task by task (#216-#220); until then each page shows its heading only. The team data
+explorer (#216) is in `explorer.py`.
 `app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
 from pathlib import Path
 import secrets
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -19,6 +20,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
+from . import explorer
 from .pages import BY_SLUG, HOME, PAGES
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -53,6 +55,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     org_rows = org_rows or (data.org_rows if data is not None else not_connected)
     google = google or google_client(settings)
     templates = Jinja2Templates(directory=HERE / 'templates')
+    templates.env.globals['version'] = settings.commit  # a deploy changes style/script addresses, so no stale cache
     app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data = data
 
@@ -77,13 +80,81 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             request.session.clear()  # a removed role or membership ends the session
             return None, message(request, str(error), 403)
 
+    def shell(request, access, current, **values):
+        viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
+        return {'pages': PAGES, 'page': current, 'viewer': viewer, 'csrf': request.session['csrf'],
+                'explorer_slugs': explorer.VIEWS, 'nav_query': '', **values}
+
     def page(request, current):
         access, refused = decide(request)
         if refused:
             return refused
-        viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
-        return templates.TemplateResponse(request, 'page.html', {
-            'pages': PAGES, 'page': current, 'viewer': viewer, 'csrf': request.session['csrf']})
+        if current.slug in explorer.VIEWS:
+            return explorer_page(request, access, current)
+        return templates.TemplateResponse(request, 'page.html', shell(request, access, current))
+
+    def explorer_refusal(request, access, current):
+        """(None) for a team operator with a connection, else the response to send."""
+        if not access.is_team:
+            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+                                              notice=explorer.TEAM_ONLY), status_code=403)
+        if data is None:
+            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+                                              notice=NOT_CONNECTED), status_code=503)
+        return None
+
+    def catalog_and_choice(reader, access, query, refresh=False):
+        email = access.email
+        if refresh:
+            data.forget(email)
+        catalog = data.kept((email, 'catalog'), reader.catalog, refresh=refresh)
+        if not catalog:
+            return catalog, None
+        choice = explorer.Choice(catalog, query, explorer.beirut_today())
+        choice.filter_metrics(data.kept((email, 'metrics', choice.participant, choice.provider, choice.dataset),
+                                        lambda: reader.metrics(explorer.metric_scope(choice))))
+        return catalog, choice
+
+    def explorer_page(request, access, current):
+        refused = explorer_refusal(request, access, current)
+        if refused:
+            return refused
+        query = dict(request.query_params)
+        values, status = {'choice': None}, 200
+        try:
+            with data.reader(access) as reader:
+                catalog, choice = catalog_and_choice(reader, access, query, refresh=query.get('refresh') == '1')
+                values['choice'] = choice
+                if choice is None:
+                    values['empty_catalog'] = True
+                    return templates.TemplateResponse(request, 'explorer.html', shell(request, access, current, **values))
+                values['nav_query'] = '?' + urlencode(choice.params(chart=None))
+                try:
+                    selection = choice.selection()
+                except SentraError as error:
+                    selection = None
+                    values['selection_error' if str(error) != explorer.BOTH_DATES else 'selection_info'] = str(error)
+                latest = choice.latest
+                if selection and choice.load:
+                    overview, fresh = data.kept((access.email, 'overview', selection),
+                                                lambda: explorer.load_overview(reader, selection, choice.datasets))
+                    latest = explorer.latest_available_day(fresh, choice.participant, choice.provider)
+                    values['readable'] = explorer.readable(selection, overview, current.title, choice.chart)
+                    if choice.context:
+                        values['context'] = explorer.record_context(overview['records'])
+                values['freshness'] = explorer.freshness(latest, choice.today)
+                if selection and choice.audit:
+                    result = data.kept((access.email, 'audit', selection), lambda: explorer.load_audit(reader, selection))
+                    values['audit'] = explorer.audit(selection, result)
+                values['selection'] = selection
+        except SentraError as error:
+            values.update(error=str(error), readable=None, audit=None, context=None)
+            status = 400
+        except Exception:
+            values.update(error=explorer.STOPPED, readable=None, audit=None, context=None)
+            status = 503
+        return templates.TemplateResponse(request, 'explorer.html', shell(request, access, current, **values),
+                                          status_code=status)
 
     @app.get('/health')
     def health():
@@ -101,6 +172,47 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         if current is None:
             return message(request, 'Page not found.', 404)
         return page(request, current)
+
+    @app.post('/p/{slug}/download')
+    async def download(request: Request, slug: str):
+        """A readable CSV, filtered CSV or original response for the submitted selection; all or nothing."""
+        current = BY_SLUG.get(slug)
+        if current is None or slug not in explorer.VIEWS:
+            return message(request, 'Page not found.', 404)
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode('utf-8', 'replace')).items()}
+        access, refused = decide(request)
+        if refused:
+            return refused
+        if not secrets.compare_digest(form.get('csrf', ''), request.session.get('csrf', '')):
+            return message(request, 'Please download from the Sentra page.', 403)
+        refused = explorer_refusal(request, access, current)
+        if refused:
+            return refused
+        try:
+            with data.reader(access) as reader:
+                scope = f"{form.get('participant')}:{form.get('provider')}"
+                catalog, choice = catalog_and_choice(reader, access, {**form, 'scope': scope})
+                if (choice is None or choice.scope != scope or choice.dataset != form.get('dataset')
+                        or (form.get('metric') or explorer.ALL_FIELDS) != choice.metric):
+                    raise SentraError('Choose one participant, provider and dataset, and a date range of 1–31 days.')
+                selection = choice.selection()
+                kind = form.get('kind')
+                if kind == 'readable':
+                    overview, _ = data.kept((access.email, 'overview', selection),
+                                            lambda: explorer.load_overview(reader, selection, choice.datasets))
+                    payload, name = explorer.readable_file(selection, overview)
+                elif kind == 'filtered':
+                    payload, name = explorer.filtered_file(reader, selection)
+                elif kind == 'original':
+                    payload, name = explorer.original_file(reader, selection, form.get('response', ''))
+                else:
+                    return message(request, 'Page not found.', 404)
+        except SentraError as error:
+            return message(request, str(error), 400)
+        except Exception:
+            return message(request, explorer.STOPPED, 503)
+        mime = 'application/gzip' if name.endswith('.gz') else 'text/csv'
+        return Response(payload, media_type=mime, headers={'Content-Disposition': f'attachment; filename="{name}"'})
 
     @app.get('/login')
     async def login(request: Request):
@@ -133,6 +245,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         expected = request.session.get('csrf', '')
         if not expected or not secrets.compare_digest((form.get('csrf') or [''])[0], expected):
             return message(request, 'Please sign out from the Sentra page.', 403)
+        if data is not None and request.session.get('email'):
+            data.forget(request.session['email'])
         request.session.clear()
         return RedirectResponse('/', status_code=303)
 

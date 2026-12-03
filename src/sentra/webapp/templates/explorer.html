@@ -1,0 +1,205 @@
+{% extends "page.html" %}
+{% macro grid(t, label) %}
+{% if t.rows %}<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}"><table>
+<thead><tr>{% for c in t.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in t.rows %}<tr>{% for v in row %}<td>{% if v is not none %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>{% else %}<p class="caption">No rows.</p>{% endif %}
+{% endmacro %}
+{% macro hidden(params, skip=()) %}{% for k, v in params.items() %}{% if k not in skip %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}{% endmacro %}
+{% macro download(kind, label, extra={}) %}
+<form method="post" action="/p/{{ page.slug }}/download" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  {{ hidden(choice.params(), ('scope', 'load', 'audit', 'chart')) }}
+  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button type="submit" class="button">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block page %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if empty_catalog %}
+<p class="info" role="status">No collected datasets are available yet.</p>
+<a class="button" href="/p/{{ page.slug }}?refresh=1">Check again</a>
+{% elif choice %}
+{% set provider_names = {'google_health': 'Google Health / Fitbit', 'whoop': 'WHOOP'} %}
+{% if choice.start and choice.end %}<p class="caption">{{ choice.participant }} · {{ provider_names.get(choice.provider, choice.provider) }} · {{ choice.start.strftime('%d %b') }} – {{ choice.end.strftime('%d %b %Y') }}</p>{% endif %}
+
+<form method="get" action="/p/{{ page.slug }}" class="panel selection" id="selection">
+  <input type="hidden" name="scope" value="{{ choice.scope }}">
+  <div class="fields">
+    <label>Participant ID
+      <select name="participant" data-autosubmit>{% for p in choice.participants %}<option{% if p == choice.participant %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Provider
+      <select name="provider" data-autosubmit>{% for p in choice.providers %}<option value="{{ p }}"{% if p == choice.provider %} selected{% endif %}>{{ provider_names.get(p, p) }}</option>{% endfor %}</select></label>
+    <label>From<input type="date" name="start" value="{{ choice.start.isoformat() if choice.start else '' }}" required></label>
+    <label>To<input type="date" name="end" value="{{ choice.end.isoformat() if choice.end else '' }}" required></label>
+  </div>
+  <p class="caption">Dates in Asia/Beirut · Up to 31 days · final date included</p>
+  <details class="filters"{% if choice.metric != 'All returned fields' or choice.search %} open{% endif %}>
+    <summary>Audit filters</summary>
+    <div class="fields">
+      <label>Dataset
+        <select name="dataset" data-autosubmit>{% for d in choice.datasets %}<option{% if d == choice.dataset %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label>Metric
+        <select name="metric"><option value="">All returned fields</option>{% for m in choice.metrics %}<option{% if m == choice.metric %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+      <label>Search returned fields<input type="text" name="search" maxlength="100" value="{{ choice.search }}"></label>
+    </div>
+  </details>
+  <div class="actions">
+    <button type="submit" name="load" value="1" class="button primary">Load selected data</button>
+    {% if choice.latest %}<a class="button" href="?{{ choice.params(start=choice.latest_week[0].isoformat(), end=choice.latest_week[1].isoformat(), load=None, audit=None)|urlencode }}">Latest available week</a>{% else %}<span class="button disabled" aria-disabled="true">Latest available week</span>{% endif %}
+    <a class="button" href="?{{ choice.params(start=choice.last_week[0].isoformat(), end=choice.last_week[1].isoformat(), load=None, audit=None)|urlencode }}">Last 7 calendar days</a>
+    <a class="button" href="?{{ choice.params(load=None, audit=None, refresh='1')|urlencode }}">Refresh catalog and clear results</a>
+  </div>
+</form>
+
+{% if selection_info %}<p class="info" role="status">{{ selection_info }}</p>{% endif %}
+{% if selection_error %}<p class="error" role="alert">{{ selection_error }}</p>{% endif %}
+{% if freshness %}
+<p class="caption">{{ freshness[0] }}</p>
+{% if freshness[1] %}<p class="{{ freshness[1][0] }}" role="status">{{ freshness[1][1] }}</p>{% endif %}
+{% endif %}
+<p class="caption">Dates reflect the available catalog, refreshed when data is loaded or the catalog is refreshed. Collection success does not establish complete measurement coverage.</p>
+
+{% if readable %}{% set r = readable %}
+{% if r.empty %}<p class="info" role="status">{{ r.empty }}</p>{% endif %}
+{% if r.chart %}
+<div class="metric-panels">
+  <section class="panel">
+    <h2>Over the selected days</h2>
+    <form method="get" action="/p/{{ page.slug }}" class="inline">
+      {{ hidden(choice.params(), ('chart',)) }}
+      <label>Explore a metric
+        <select name="chart" data-autosubmit>{% for m in r.chart.metrics %}<option{% if m == r.chart.chosen %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+      <noscript><button type="submit" class="button">Show</button></noscript>
+    </form>
+    {{ r.chart.svg }}
+    <p class="caption">Returned points only · gaps stay empty · multiple values on one day are omitted.</p>
+  </section>
+  <section class="summary">
+    <p class="metric-label">{{ r.chart.chosen }}</p><p class="metric-value" title="Latest unambiguous returned value in this selection; display precision is rounded.">{{ r.chart.latest }}</p>
+    <p class="caption">Latest returned · {{ r.chart.latest_day }}</p><hr>
+    <p class="metric-label">Days with a value</p><p class="metric-value">{{ r.chart.days }}</p>
+    <p class="caption">One unambiguous numeric value per day</p><hr>
+    <p class="metric-label">Returned range</p><p class="metric-value">{{ r.chart.range }}</p>
+    <p class="caption">{{ r.chart.unit }} · including provisional values</p>
+  </section>
+</div>
+{% if r.recovery %}
+<section class="panel">
+  <h2>Associated recovery</h2>
+  {{ r.recovery.svg }}
+  <p class="caption">{{ r.recovery.caption }}</p>
+</section>
+{% endif %}
+<details class="panel">
+  <summary>About this metric</summary>
+  {% if r.chart.about %}<p>{{ r.chart.about }}</p>{% endif %}
+  <p class="caption">Summary values describe the available sample, including provisional values. They are not health or causal interpretations. Charts may round; CSV retains source values.</p>
+</details>
+{% endif %}
+{% if r.records %}
+<section class="panel">
+  <h2>{{ r.records.title }}</h2>
+  <p class="caption">{{ r.records.count }} rows · times in Asia/Beirut · scroll for all returned fields</p>
+  {{ grid(r.records.table, r.records.title) }}
+  {% if r.name == 'Sleep' %}<p class="caption">Sleep uses its wake date. Naps remain separate; recovery links by sleep ID.</p>{% endif %}
+</section>
+{% endif %}
+{% if r.evidence %}
+<section class="panel">
+  <h2>Collection evidence</h2>
+  {{ grid(r.evidence, 'Collection evidence') }}
+  <p class="caption">Successful collection means requested pages were stored, not complete wearable measurements. Not returned, explicit null, unscored, provisional and fetch failure are separate states. No rows alone proves neither unsupported nor zero activity.</p>
+  {{ grid(r.availability, 'Fetch state by dataset') }}
+</section>
+<details class="panel">
+  <summary>Fields awaiting a readable definition · {{ r.unmapped_count }}</summary>
+  <p class="caption">These source fields remain available in full records and original responses.</p>
+  {{ grid(r.unmapped, 'Fields awaiting a readable definition') }}
+</details>
+<details class="panel">
+  <summary>Metric definitions and units</summary>
+  {{ grid(r.definitions, 'Metric definitions and units') }}
+</details>
+{% endif %}
+<details class="panel">
+  <summary>Timing and source notes</summary>
+  <p class="caption">Last successful collection: {{ r.last_collection }}</p>
+  <p class="caption">Latest selected measurement/interval end: {{ r.latest_end }}</p>
+  {% if r.latest_civil %}<p class="caption">Latest selected vendor civil day: {{ r.latest_civil }}</p>{% endif %}
+  <p class="caption">Dates and physical timestamps use Asia/Beirut. Sleep uses its wake date; workouts use their start date. Vendor civil dates remain calendar dates. Scores from different providers have different definitions.</p>
+  <p class="caption">Readable CSV includes exact source values, units, state and references for the selected participant and dates. Detailed field CSV and unchanged original responses are in Audit details.</p>
+</details>
+{{ download('readable', 'Download readable CSV') }}
+{% elif selection %}
+<section class="panel">
+  <h2>Start with your selected days</h2>
+  <p class="caption">Choose a participant, provider and dates, then load their returned data. Changing filters clears results and prepared downloads.</p>
+</section>
+{% endif %}
+
+{% if selection %}
+<details class="panel audit"{% if audit or context %} open{% endif %}>
+  <summary>Audit details · source fields, exact values and original responses</summary>
+  <p class="caption">These details use the audit dataset, metric and text filters above. Full record context remains available for the overview dates.</p>
+  {% if readable %}
+  {% if context %}<a class="button" href="?{{ choice.params()|urlencode }}">Hide full returned record context</a><pre class="context">{{ context }}</pre>
+  {% else %}<a class="button" href="?{{ choice.params(context='1')|urlencode }}">Show full returned record context</a>{% endif %}
+  {% endif %}
+  <a class="button" href="?{{ choice.params(audit='1')|urlencode }}">Load audit details</a>
+  {% if audit %}{% set a = audit %}
+  <div class="metrics">
+    <div><p class="metric-label">Returned fields</p><p class="metric-value">{{ a.summary.returned_rows }}</p></div>
+    <div><p class="metric-label">Explicitly missing</p><p class="metric-value">{{ a.summary.explicit_missing }}</p></div>
+    <div><p class="metric-label">Unscored fields</p><p class="metric-value">{{ a.summary.unscored_rows }}</p></div>
+    <div><p class="metric-label">Provisional fields</p><p class="metric-value">{{ a.summary.provisional_rows }}</p></div>
+  </div>
+  <p class="caption">A returned field is not necessarily a sensor measurement. Units and value kind distinguish measurements, vendor summaries, calculations, scores and unknown fields.</p>
+  <p class="caption">All displayed timestamps use Asia/Beirut; CSV preserves timestamp offsets. A successful fetch does not establish complete wearable coverage.</p>
+  <h3>Measurements</h3>
+  {% if a.rows %}
+  {% for line in a.timings %}<p>{{ line }}</p>{% endfor %}
+  {% if a.plot %}<p class="caption">Returned values only; chart conversion may round. Civil-date summaries remain calendar days. No interpolation or gap filling.</p>{{ a.plot }}{% elif a.plot_note %}<p class="caption">{{ a.plot_note }}</p>{% endif %}
+  {{ grid(a.rows, 'Returned fields') }}
+  {{ download('filtered', 'Download filtered CSV') }}
+  {% else %}<p class="info" role="status">No returned fields match these filters. This alone cannot distinguish unavailable, unsupported or delayed data.</p>{% endif %}
+  <h3>Sessions</h3>
+  <p class="caption">Sessions whose records contain fields matching the same filters. Overlapping intervals are included; metric/text filtering also limits sessions.</p>
+  {{ grid(a.sessions, 'Sessions') }}
+  <h3>Coverage and runs</h3>
+  <p>Observed sampling intervals (seconds): {{ a.intervals }}</p>
+  <p>Gap candidates exceeding 1.5 × stated aggregation interval: {{ a.summary.gap_candidates }}</p>
+  <p class="caption">These intervals come from returned timestamps within each metric/unit/resolution. Gaps are candidates, not proof of lost sensor readings. A missing numeric mapping is different from an explicit null vendor value.</p>
+  <p>Rows without a mapped numeric value: {{ a.summary.no_numeric_value }}</p>
+  <p>Dataset connection and last successful collection</p>
+  {{ grid(a.connection, 'Dataset connection') }}
+  <p class="caption">Covered intervals mean requested pages were stored. Runs below are provider-wide; inspect dataset-specific failures. Recent data stays provisional because late syncs/corrections remain possible.</p>
+  <p>Latest provider runs and actual execution times</p>
+  {{ grid(a.runs, 'Latest provider runs') }}
+  <h3>Original responses</h3>
+  <p class="caption">Unchanged API responses, gzip-compressed. Requested resolution appears below. Aggregated responses and vendor summaries are not raw physical sensor signals. Each download contains the whole source page, which can include other fields/dates for this participant; CSV follows the exact filters.</p>
+  {{ grid(a.manifests, 'Original responses') }}
+  {% if a.choices %}
+  <form method="post" action="/p/{{ page.slug }}/download" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="original">
+    {{ hidden(choice.params(), ('scope', 'load', 'audit', 'chart')) }}
+    <label>Original response
+      <select name="response">{% for value, text in a.choices %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select></label>
+    <button type="submit" class="button">Download original response</button>
+  </form>
+  {% endif %}
+  <h3>Storage</h3>
+  <p class="caption">Project usage and conservative monthly egress reservation, captured when you loaded this selection. The Supabase organization dashboard remains the billing authority.</p>
+  {% for item in a.storage %}
+  <p>{{ item.text }}</p><progress max="1" value="{{ '%.4f'|format(item.share) }}">{{ '%.0f'|format(item.share * 100) }}%</progress>
+  {% if item.warning %}<p class="warning" role="status">{{ item.warning }}</p>{% endif %}
+  {% endfor %}
+  <p>Egress baseline last verified: {{ a.verified }}</p>
+  <p>Observation control: {{ a.observation }}</p>
+  {% endif %}
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

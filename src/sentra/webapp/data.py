@@ -19,7 +19,9 @@ from ..errors import SentraError
 from ..viewer_config import viewer_settings
 from ..viewer_reader import ViewerReader
 
-BOARD_SECONDS = 300  # a new daily publication reaches every page within five minutes
+BOARD_SECONDS = 300
+KEEP_SECONDS = 600  # a loaded selection is reused across the explorer pages, like Streamlit's session state
+KEEP_ENTRIES = 32  # a new daily publication reaches every page within five minutes
 MISMATCH = ('The team list in SENTRA_WEB_TEAM_EMAILS differs from allowed_emails in the viewer settings. '
             'Make them the same list.')
 
@@ -29,6 +31,7 @@ class WebData:
         self.credentials, self.limits, self.reader_class, self.clock = credentials, limits, reader, clock
         self._board, self._board_at = None, None
         self._lock = threading.Lock()
+        self._kept, self._keep_lock = {}, threading.Lock()
 
     @classmethod
     def from_file(cls, path, team_emails, **kwargs):
@@ -63,6 +66,30 @@ class WebData:
             yield reader
         finally:
             reader.close()
+
+    def kept(self, key, load, *, refresh=False):
+        """`load()`, reused for KEEP_SECONDS under `key`; callers put the signed-in email in the key.
+
+        Saves repeating the same bounded reads (and egress) when a user moves between explorer pages.
+        A failed load keeps nothing."""
+        now = self.clock()
+        with self._keep_lock:
+            for old in [k for k, (at, _) in self._kept.items() if now - at >= KEEP_SECONDS]:
+                del self._kept[old]
+            if not refresh and key in self._kept:
+                return copy.deepcopy(self._kept[key][1])
+        value = load()
+        with self._keep_lock:
+            if len(self._kept) >= KEEP_ENTRIES:
+                del self._kept[min(self._kept, key=lambda k: self._kept[k][0])]
+            self._kept[key] = (self.clock(), value)
+        return copy.deepcopy(value)
+
+    def forget(self, email):
+        """Drop everything kept for one user (sign-out, "Refresh catalog and clear results")."""
+        with self._keep_lock:
+            for key in [k for k in self._kept if k[0] == email]:
+                del self._kept[key]
 
     def _published(self, reader):
         """The published board, downloaded at most once per BOARD_SECONDS and shared between requests.
