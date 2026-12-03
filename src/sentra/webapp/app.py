@@ -1,0 +1,176 @@
+"""Sentra viewer web app (#212): Google sign-in and the same per-request access rules as the Streamlit viewer.
+
+Run with `uvicorn sentra.webapp.app:create_app --factory --proxy-headers`. Every request re-resolves
+access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS, organization users from
+`org.org_users` and current consent. Signed-out, unknown and refused accounts receive no private content.
+Data pages arrive task by task (#216-#220); until then each page shows its heading only.
+"""
+from pathlib import Path
+import secrets
+from urllib.parse import parse_qs
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from ..access import resolve
+from ..errors import SentraError
+from ..viewer_data import verified_email
+from .pages import BY_SLUG, HOME, PAGES
+from .settings import WebSettings, load_settings
+
+HERE = Path(__file__).resolve().parent
+SESSION_SECONDS = 8 * 3600  # one working shift; the signed cookie is refused after this
+MAX_FORM_BYTES = 8192
+UNAVAILABLE = 'The viewer is temporarily unavailable. Please try again later.'
+NOT_CONNECTED = 'Organization sign-in is not connected yet. Ask the operator to finish the viewer database connection.'
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+       "font-src 'self'; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'")
+
+
+def not_connected(email):
+    """Organization rows need the viewer database connection (#214); until then refuse safely."""
+    raise SentraError(NOT_CONNECTED)
+
+
+def google_client(settings):
+    from authlib.integrations.starlette_client import OAuth
+    oauth = OAuth()
+    oauth.register('google', client_id=settings.google_client_id, client_secret=settings.google_client_secret,
+                   server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
+                   client_kwargs={'scope': 'openid email'})
+    return oauth.google
+
+
+def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None):
+    settings = settings or load_settings()
+    org_rows = org_rows or not_connected
+    google = google or google_client(settings)
+    templates = Jinja2Templates(directory=HERE / 'templates')
+    app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
+
+    def message(request, text, status, title='Sentra'):
+        return templates.TemplateResponse(request, 'message.html', {'title': title, 'message': text},
+                                          status_code=status)
+
+    def decide(request):
+        """(access, None) for a signed-in, permitted user; (None, response) otherwise. Never cached."""
+        email = request.session.get('email')
+        if not email:
+            return None, RedirectResponse('/', status_code=303)
+        try:
+            if email in settings.team_emails:
+                return resolve(email, team_emails=settings.team_emails), None
+            users, consents = org_rows(email)
+        except SentraError as error:
+            return None, message(request, str(error), 503)
+        try:
+            return resolve(email, team_emails=settings.team_emails, org_users=users, consents=consents), None
+        except SentraError as error:
+            request.session.clear()  # a removed role or membership ends the session
+            return None, message(request, str(error), 403)
+
+    def page(request, current):
+        access, refused = decide(request)
+        if refused:
+            return refused
+        viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
+        return templates.TemplateResponse(request, 'page.html', {
+            'pages': PAGES, 'page': current, 'viewer': viewer, 'csrf': request.session['csrf']})
+
+    @app.get('/health')
+    def health():
+        return {'status': 'ok', 'commit': settings.commit}
+
+    @app.get('/', response_class=HTMLResponse)
+    def home(request: Request):
+        if not request.session.get('email'):
+            return templates.TemplateResponse(request, 'signin.html', {})
+        return page(request, HOME)
+
+    @app.get('/p/{slug}', response_class=HTMLResponse)
+    def private_page(request: Request, slug: str):
+        current = BY_SLUG.get(slug)
+        if current is None:
+            return message(request, 'Page not found.', 404)
+        return page(request, current)
+
+    @app.get('/login')
+    async def login(request: Request):
+        request.session.clear()
+        return await google.authorize_redirect(request, settings.origin + '/auth/callback')
+
+    @app.get('/auth/callback')
+    async def callback(request: Request):
+        try:
+            token = await google.authorize_access_token(request)
+            # Authlib has checked the ID token's signature, audience and nonce; Sentra's own checks follow.
+            email = verified_email({**dict(token['userinfo']), 'is_logged_in': True})
+        except SentraError as error:
+            request.session.clear()
+            return message(request, str(error), 403)
+        except Exception:
+            request.session.clear()
+            return message(request, 'Sign-in did not complete. Please sign in again.', 403)
+        request.session.clear()
+        request.session.update(email=email, csrf=secrets.token_urlsafe(32))
+        access, refused = decide(request)
+        if refused:
+            request.session.clear()
+            return refused
+        return RedirectResponse('/', status_code=303)
+
+    @app.post('/logout')
+    async def logout(request: Request):
+        form = parse_qs((await request.body()).decode('utf-8', 'replace'))
+        expected = request.session.get('csrf', '')
+        if not expected or not secrets.compare_digest((form.get('csrf') or [''])[0], expected):
+            return message(request, 'Please sign out from the Sentra page.', 403)
+        request.session.clear()
+        return RedirectResponse('/', status_code=303)
+
+    app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
+
+    # Added after the routes and before the boundary, so the boundary wraps the session layer.
+    app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, session_cookie='sentra_session',
+                       max_age=SESSION_SECONDS, same_site='lax', https_only=settings.secure)
+
+    @app.middleware('http')
+    async def boundary(request: Request, call_next):
+        try:
+            if request.url.path == '/health':  # container health checks; carries nothing private
+                response = await call_next(request)
+            elif request.headers.get('host') != settings.host or (settings.secure and request.url.scheme != 'https'):
+                response = JSONResponse({'message': 'Use the Sentra viewer address.'}, status_code=400)
+            elif request.method not in ('GET', 'HEAD') and request.headers.get('origin') != settings.origin:
+                response = JSONResponse({'message': 'Please submit from the Sentra page.'}, status_code=403)
+            elif request.method not in ('GET', 'HEAD') and not await small_body(request):
+                response = JSONResponse({'message': 'Request is too large.'}, status_code=413)
+            else:
+                response = await call_next(request)
+        except Exception:
+            response = HTMLResponse(templates.get_template('message.html').render(title='Sentra', message=UNAVAILABLE),
+                                    status_code=503)
+        response.headers.update({
+            'Content-Security-Policy': CSP, 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+            'Cross-Origin-Opener-Policy': 'same-origin',
+            'Cache-Control': 'public, max-age=3600' if request.url.path.startswith('/static/') else 'no-store',
+        })
+        if settings.secure:
+            response.headers['Strict-Transport-Security'] = 'max-age=31536000'
+        return response
+
+    return app
+
+
+async def small_body(request):
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_FORM_BYTES:
+            return False
+    request._body = bytes(body)  # Starlette serves this cached body to the route
+    return True
