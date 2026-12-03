@@ -16,19 +16,23 @@ Fill these in when the instance is created; they are part of SEN-215's acceptanc
 
 | Item | Value |
 |---|---|
-| AWS account owner | _to record_ |
+| AWS account owner | Mohamad Nasrallah (personal AWS account, promotional credits) |
 | Who takes over the account after the project (SEN-198) | _to record_ |
-| Region | _to record_ (choose the one closest to the Supabase project's region) |
-| Instance plan | Linux/Unix, Ubuntu 24.04 LTS, 2 GB RAM (about US$12/month at list price; check the current price) |
+| Team access | IAM group `sentra-admins` (Lightsail full access, cost and credit view, change own password): users `mohamad` and `hasan`. No AWS-wide administrator rights. |
+| Region | `eu-central-1` (Frankfurt), the same region as the Supabase project |
+| Instance | `sentra-web`, Ubuntu 24.04 LTS, bundle `small_3_0` (2 vCPU, 2 GB RAM, 60 GB disk, public IPv4), US$12/month list price; tag `project=sentra` |
+| Static IP | `sentra-web-ip` |
+| Firewall | 80 and 443 open; 22 only from Lightsail browser SSH |
+| Snapshots | automatic daily snapshot at 01:00 UTC (small extra storage charge) |
 | Paid by | AWS promotional credits until _expiry date to record_; then _who pays_ |
 | Web address | _to record_ |
 
 ## One-time setup (needs the AWS account and a domain)
 
-1. **Instance.** Lightsail → Create instance → Linux/Unix → OS only → Ubuntu 24.04 LTS → the 2 GB
+1. **Instance** (done on 2026-12-03, see the record above). Lightsail → Create instance → Linux/Unix → OS only → Ubuntu 24.04 LTS → the 2 GB
    plan → name `sentra-web`. Turn on **automatic snapshots** (daily) in its Snapshots tab.
-2. **Static IP.** Networking → Create static IP → attach to `sentra-web`.
-3. **Firewall** (instance → Networking → IPv4 firewall): allow HTTP 80 and HTTPS 443. For SSH 22,
+2. **Static IP** (done). Networking → Create static IP → attach to `sentra-web`.
+3. **Firewall** (done; instance → Networking → IPv4 firewall): allow HTTP 80 and HTTPS 443. For SSH 22,
    choose **Restrict to Lightsail browser SSH** (or the team's fixed IPs). No other ports.
 4. **Web address.** Add a DNS `A` record for the chosen name (for example `viewer.<domain>`) pointing to
    the static IP. Caddy cannot get a certificate until this resolves.
