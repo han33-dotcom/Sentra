@@ -15,7 +15,7 @@ available as the fallback until the parity check in SEN-221 passes; shutting it 
 - Access is resolved with `sentra.access.resolve` on **every** request, never cached: a removed role,
   closed membership or withdrawal applies on the next page load, and a refused account is signed out.
 - The menu has the same 11 pages, in the same order, for every signed-in role, as in Streamlit.
-  Each page shows its heading and the task that copies it (SEN-216 to SEN-220).
+  Pages not yet copied show their heading and the task that copies them (SEN-217 to SEN-220).
 - Security: host check, HTTPS-only when the origin is HTTPS, same-origin and CSRF-token checks on
   every form post, an 8 KB form limit, a strict Content-Security-Policy (`'self'` only), HSTS,
   `X-Frame-Options: DENY`, `no-store` on every private response, and no API documentation routes.
@@ -39,6 +39,36 @@ available as the fallback until the parity check in SEN-221 passes; shutting it 
   has the same allowance limits as Streamlit (SEN-175).
 - Without `SENTRA_WEB_VIEWER_CONFIG`, organization accounts get a "not connected yet" message and no
   page; team operators can still sign in to the page shell.
+
+## Team data explorer (SEN-216)
+
+Daily activity, Sleep, Workouts and Data availability (`src/sentra/webapp/explorer.py`) copy the
+Streamlit explorer (`viewer_app.main`, `readable_view`, `audit_view`) and reuse its code for the data:
+`curate`, `curated_csv`, `measurement_csv`, `sampling_summary`, `fetch_status`, `latest_available_day`.
+
+- **Team operators only.** Officers and reviewers get a "These pages are for Sentra team operators."
+  notice and no data read; the download endpoint refuses them too. This is a deliberate difference
+  from Streamlit, where organization users could open the readable views of individually shared
+  participants (without downloads); SEN-216 restricts the pages to the team.
+- **Selection in the address.** Participant, provider, Beirut dates, audit dataset/metric/search and
+  "Load selected data" are query parameters, so a page can be reloaded or moved between explorer pages
+  with the same selection. Defaults match Streamlit: the latest available week, a new participant or
+  provider starting on its own latest week, at most 31 days with the final date included. Changing a
+  filter clears loaded results. Nothing is read until "Load selected data" (or "Load audit details").
+- **Reuse.** The catalog, metric list, loaded overview and audit details are kept in server memory for
+  10 minutes per signed-in email (at most 32 entries), so moving between the four pages does not repeat
+  the same bounded reads. "Refresh catalog and clear results" and signing out drop them.
+- **Downloads** (readable CSV, filtered CSV, original response) are form posts with the session's CSRF
+  token, rebuilt from the submitted selection after re-checking it against the catalog, and sent as
+  attachments with `no-store`. Files, names, row/size limits and error messages are the Streamlit ones;
+  an over-limit selection stops with the same message and no partial file. An original response must
+  belong to the current filtered selection.
+- **Charts** are drawn on the server as inline SVG (`charts.py`) with the same points as the Altair
+  charts: every selected day on the axis, missing days left empty, no lines or interpolation, value axis
+  from zero. No chart library or CDN script is loaded, so the Content-Security-Policy stays `'self'`.
+  A small same-origin script (`static/web.js`) reloads the form when a participant, provider, dataset
+  or chart metric is chosen; without it, the buttons do the same.
+- Style and script addresses carry the deployed commit, so a deploy is never shown with a stale cache.
 
 ## Settings
 
