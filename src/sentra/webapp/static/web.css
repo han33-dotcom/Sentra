@@ -63,3 +63,6 @@ progress { width: 100%; max-width: 520px; height: 10px; accent-color: var(--focu
 @media (max-width: 760px) {
   .metric-panels, .metrics { grid-template-columns: 1fr; }
 }
+
+/* Wellness board and Reviewer (#217): web.js sets the height to the embedded page's content. */
+.embedded { display: block; width: 100%; height: 1400px; border: 0; margin: 1rem 0; }
