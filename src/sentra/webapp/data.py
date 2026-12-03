@@ -1,0 +1,92 @@
+"""The web app's connection to the viewer database and Storage (#214), without Streamlit.
+
+Same `[viewer]` settings, same `sentra_viewer` identity, same `ViewerReader` limits and egress
+reservations as the Streamlit viewer. The settings file is the `[viewer]` table of the hosted
+viewer's secrets (TOML); any other table in the file is ignored.
+"""
+from contextlib import contextmanager
+import copy
+import os
+from pathlib import Path
+import tempfile
+import threading
+import time
+import tomllib
+
+import psycopg
+
+from ..errors import SentraError
+from ..viewer_config import viewer_settings
+from ..viewer_reader import ViewerReader
+
+BOARD_SECONDS = 300  # a new daily publication reaches every page within five minutes
+MISMATCH = ('The team list in SENTRA_WEB_TEAM_EMAILS differs from allowed_emails in the viewer settings. '
+            'Make them the same list.')
+
+
+class WebData:
+    def __init__(self, credentials, limits, *, reader=ViewerReader, clock=time.monotonic):
+        self.credentials, self.limits, self.reader_class, self.clock = credentials, limits, reader, clock
+        self._board, self._board_at = None, None
+        self._lock = threading.Lock()
+
+    @classmethod
+    def from_file(cls, path, team_emails, **kwargs):
+        """Validated settings; the database certificate goes to a private folder for the app's lifetime."""
+        try:
+            with open(path, 'rb') as handle:
+                secrets = tomllib.load(handle)
+        except (OSError, tomllib.TOMLDecodeError):
+            raise SentraError('Viewer configuration missing or invalid. Ask the operator to complete viewer-only managed secrets.') from None
+        folder = Path(tempfile.mkdtemp(prefix='sentra-web-'))
+        os.chmod(folder, 0o700)
+        credentials, limits, allowed = viewer_settings({'viewer': secrets.get('viewer')}, folder)
+        if tuple(allowed) != tuple(team_emails):
+            raise SentraError(MISMATCH)
+        return cls(credentials, limits, **kwargs)
+
+    def org_rows(self, email):
+        """Organization users and current consent, read with a reader bound to the verified identity only."""
+        reader = self.reader_class(self.credentials, self.limits, lambda: email)
+        try:
+            return reader.organization_rows()
+        finally:
+            reader.close()
+
+    @contextmanager
+    def reader(self, access):
+        """A reader limited to one request's access decision, as the Streamlit viewer's `open_reader`."""
+        reader = self.reader_class(self.credentials, self.limits, lambda: access.email,
+                                   can_view=access.can_view_individual,
+                                   can_count=lambda participant: bool(access.group_contributors([participant])))
+        try:
+            yield reader
+        finally:
+            reader.close()
+
+    def _published(self, reader):
+        """The published board, downloaded at most once per BOARD_SECONDS and shared between requests.
+
+        The download is charged to the requesting reader's egress reservation, as in Streamlit."""
+        with self._lock:
+            if self._board is None or self.clock() - self._board_at >= BOARD_SECONDS:
+                try:
+                    board = reader._published_board()
+                except psycopg.Error:
+                    raise SentraError('Viewer database request unavailable. Check project pause and viewer configuration; sensitive details omitted.') from None
+                self._board, self._board_at = board, self.clock()
+            return copy.deepcopy(self._board)
+
+    def board(self, reader, access):
+        """People this user may see individually, as `ViewerReader.board`."""
+        board = self._published(reader)
+        board['people'] = [p for p in board['people']
+                           if isinstance(p, dict) and access.can_view_individual(p.get('id'))]
+        return board
+
+    def group_board(self, reader, access):
+        """Group contributors only, as `ViewerReader.group_board`; callers aggregate, never list them."""
+        board = self._published(reader)
+        board['people'] = [p for p in board['people']
+                           if isinstance(p, dict) and access.group_contributors([p.get('id')])]
+        return board
