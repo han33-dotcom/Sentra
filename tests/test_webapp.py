@@ -110,7 +110,7 @@ class RoleTests(WebAppTestCase):
         for email, label in (('officer@a.test', 'org-a · officer'), ('reviewer@a.test', 'org-a · reviewer')):
             with self.subTest(email=email):
                 self.sign_in(email)
-                page = self.client.get('/p/organization-overview')
+                page = self.client.get('/p/follow-ups')
                 self.assertEqual(page.status_code, 200)
                 self.assertEqual(self.nav(page.text), PAGES)
                 self.assertIn(label, page.text)
@@ -122,8 +122,8 @@ class RoleTests(WebAppTestCase):
         for page in REGISTRY:
             with self.subTest(page=page.title):
                 response = self.client.get(f'/p/{page.slug}')
-                # The explorer (#216), board and reviewer (#217) pages need the viewer database connection.
-                self.assertEqual(response.status_code, 503 if page.task in (216, 217) else 200)
+                # The explorer (#216), board/reviewer (#217) and organization (#218) pages need the data connection.
+                self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218) else 200)
                 self.assertIn(f'<h1>{page.title}</h1>', response.text)
                 self.assertIn('aria-current="page"', response.text)
 
@@ -152,7 +152,7 @@ class RoleTests(WebAppTestCase):
 
     def test_access_is_rechecked_on_every_request(self):
         self.sign_in('officer@a.test')
-        self.assertEqual(self.client.get('/p/organization-overview').status_code, 200)
+        self.assertEqual(self.client.get('/p/follow-ups').status_code, 200)
         calls = self.rows.call_count
         self.rows.return_value = ([dict(USERS[0], active=False)], CONSENTS)  # role removed
         page = self.client.get('/p/trends', follow_redirects=False)
@@ -187,7 +187,7 @@ class SignOutAndCsrfTests(WebAppTestCase):
             with self.subTest(headers=headers, data=data):
                 self.assertEqual(self.client.post('/logout', data=data, headers=headers,
                                                   follow_redirects=False).status_code, 403)
-                self.assertEqual(self.client.get('/p/organization-overview').status_code, 200)
+                self.assertEqual(self.client.get('/p/follow-ups').status_code, 200)
         done = self.client.post('/logout', data={'csrf': token}, headers={'origin': ORIGIN}, follow_redirects=False)
         self.assertEqual(done.status_code, 303)
         self.assertEqual(self.client.get('/p/sleep', follow_redirects=False).status_code, 303)

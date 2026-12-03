@@ -93,6 +93,21 @@ Both pages (`src/sentra/webapp/embedded.py`) show the same documents as Streamli
   board is shared between requests for five minutes and the catalog is kept per user, as on the
   explorer pages.
 
+## Organization overview, Profiles and Trends (SEN-218)
+
+`src/sentra/webapp/orgpages.py` copies `organization_overview`, `profiles_page` and `trends_page` and reuses
+`sentra.organization`, `sentra.observations` and `sentra.trends` unchanged, so counts, suppression below k,
+device separation (Fitbit and WHOOP never pooled), the team-only pilot note, observation wording, trend
+values, personal baselines and the publishable end date are the Streamlit ones.
+
+- Every signed-in role sees these pages, as in Streamlit. Profiles and one-person trends list only people
+  the user may see individually; a participant ID in the address that is not permitted shows the first
+  permitted person instead. Group figures come from group contributors only.
+- Choices (period, participant, view, measure, days) are in the address; unknown values fall back to the
+  Streamlit defaults. Trend charts are server-drawn SVG (`charts.trend`): one dot per daily value, grey
+  ticks for the person's usual value, one colour per device, empty days left empty.
+- "Reload overview/profiles/trends" downloads the published board again and re-reads the catalog.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

@@ -4,7 +4,8 @@ Run with `uvicorn sentra.webapp.app:create_app --factory --proxy-headers`. Every
 access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS, organization users from
 `org.org_users` and current consent. Signed-out, unknown and refused accounts receive no private content.
 Data pages arrive task by task (#216-#220); until then each page shows its heading only. The team data
-explorer (#216) is in `explorer.py`; the Wellness board and Reviewer (#217) are in `embedded.py`.
+explorer (#216) is in `explorer.py`; the Wellness board and Reviewer (#217) are in `embedded.py`;
+Organization overview, Profiles and Trends (#218) in `orgpages.py`.
 `app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
 from pathlib import Path
@@ -20,7 +21,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import embedded, explorer
+from . import embedded, explorer, orgpages
 from .pages import BY_SLUG, HOME, PAGES
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -94,6 +95,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return explorer_page(request, access, current)
         if current.slug in embedded.SLUGS:
             return embedded_page(request, access, current)
+        if current.slug in orgpages.SLUGS:
+            return org_page(request, access, current)
         return templates.TemplateResponse(request, 'page.html', shell(request, access, current))
 
     def explorer_refusal(request, access, current):
@@ -179,6 +182,23 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         except Exception:
             values, status = {'error': explorer.STOPPED}, 503
         return templates.TemplateResponse(request, 'embedded.html', shell(request, access, current, **values),
+                                          status_code=status)
+
+    def org_page(request, access, current):
+        """Organization overview, Profiles or Trends (#218), for every signed-in role, as in Streamlit."""
+        if data is None:
+            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+                                              notice=NOT_CONNECTED), status_code=503)
+        query = dict(request.query_params)
+        values, status = {}, 200
+        try:
+            with data.reader(access) as reader:
+                values = orgpages.PAGES[current.slug](data, reader, access, query, refresh=query.get('refresh') == '1')
+        except SentraError as error:
+            values, status = {'error': str(error)}, 400
+        except Exception:
+            values, status = {'error': explorer.STOPPED}, 503
+        return templates.TemplateResponse(request, 'org.html', shell(request, access, current, **values),
                                           status_code=status)
 
     @app.get('/p/{slug}/view', response_class=HTMLResponse)
