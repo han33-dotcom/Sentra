@@ -1,0 +1,28 @@
+# Sentra viewer web app only (#212). Local run:
+#   docker compose -f docker-compose.web.yml up -d --build
+# Settings come from .env (copy .env.example). Collection is not part of this file.
+name: sentra-web
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: sentra-web:local
+    environment:
+      SENTRA_WEB_ORIGIN: ${SENTRA_WEB_ORIGIN:-http://localhost:8020}
+      SENTRA_WEB_SESSION_SECRET: ${SENTRA_WEB_SESSION_SECRET:?at least 32 random characters}
+      SENTRA_WEB_GOOGLE_CLIENT_ID: ${SENTRA_WEB_GOOGLE_CLIENT_ID:?Google OAuth client ID}
+      SENTRA_WEB_GOOGLE_CLIENT_SECRET: ${SENTRA_WEB_GOOGLE_CLIENT_SECRET:?Google OAuth client secret}
+      SENTRA_WEB_TEAM_EMAILS: ${SENTRA_WEB_TEAM_EMAILS:?comma-separated team operator emails}
+      SENTRA_WEB_COMMIT: ${SENTRA_WEB_COMMIT:-local}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8020}:8020"   # local only; the hosted proxy is #215
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8020/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped

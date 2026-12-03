@@ -1,0 +1,56 @@
+"""Web app settings from the environment; secrets never come from the repository or appear in text."""
+from dataclasses import dataclass, field
+import os
+from urllib.parse import urlsplit
+
+from ..errors import SentraError
+from ..viewer_config import emails
+
+INVALID = 'Web app configuration missing or invalid. Ask the operator to check the SENTRA_WEB_* settings.'
+LOCAL_HOSTS = ('localhost', '127.0.0.1')
+
+
+@dataclass(frozen=True)
+class WebSettings:
+    origin: str  # scheme://host[:port], the only address the app answers on
+    session_secret: str = field(repr=False)
+    google_client_id: str
+    google_client_secret: str = field(repr=False)
+    team_emails: tuple  # team operators: full operator access, no organization read
+    commit: str = 'unknown'
+
+    @property
+    def secure(self):
+        return self.origin.startswith('https://')
+
+    @property
+    def host(self):
+        return urlsplit(self.origin).netloc
+
+
+def origin(value):
+    parsed = urlsplit(value.strip())
+    if (parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('', '/')
+            or not parsed.hostname):
+        raise ValueError
+    if parsed.scheme == 'http' and parsed.hostname in LOCAL_HOSTS:
+        return f'http://{parsed.netloc}'
+    if parsed.scheme != 'https':
+        raise ValueError
+    return f'https://{parsed.netloc}'
+
+
+def load_settings(environ=None):
+    """Validated settings from SENTRA_WEB_* variables (or an env file loaded by Docker Compose)."""
+    env = os.environ if environ is None else environ
+    try:
+        secret = env['SENTRA_WEB_SESSION_SECRET']
+        client_id = env['SENTRA_WEB_GOOGLE_CLIENT_ID'].strip()
+        client_secret = env['SENTRA_WEB_GOOGLE_CLIENT_SECRET']
+        if len(secret) < 32 or not client_id or not client_secret:
+            raise ValueError
+        team = emails([e.strip() for e in env['SENTRA_WEB_TEAM_EMAILS'].split(',') if e.strip()])
+        return WebSettings(origin(env['SENTRA_WEB_ORIGIN']), secret, client_id, client_secret, tuple(team),
+                           env.get('SENTRA_WEB_COMMIT', '').strip()[:40] or 'unknown')
+    except Exception:
+        raise SentraError(INVALID) from None

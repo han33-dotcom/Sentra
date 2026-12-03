@@ -1,0 +1,32 @@
+/* Same palette as the Streamlit viewer (viewer_style.py). */
+:root { --ink: #181622; --muted: #686471; --line: #e7e5eb; --page: #faf9fb; --side: #f3f2f5; --pick: #e5e2ea; --focus: #716187; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.85rem; font-weight: 650; letter-spacing: -.045em; margin: .2rem 0 1rem; }
+h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; margin: 0 0 .4rem; }
+.layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.sidebar { background: var(--side); border-right: 1px solid var(--line); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 3px; }
+.content { max-width: 1280px; padding: 2.2rem 2.7rem 3rem; }
+.single { max-width: 560px; margin: 12vh auto; padding: 0 1.5rem; }
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 1.8rem; }
+.mark { width: 30px; height: 30px; border: 1px solid #24212d; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+.wordmark { display: block; font-size: 18px; font-weight: 650; letter-spacing: -.04em; }
+.eyebrow { display: block; font-size: 10px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; margin: 0; }
+.viewer { font-size: 12px; color: var(--muted); margin: 0 0 .8rem; }
+.nav-item { display: block; padding: 10px 11px; border-radius: 6px; font-size: 13px; color: var(--ink); text-decoration: none; }
+.nav-item:hover { background: #ebe9ef; }
+.nav-item.active { background: var(--pick); font-weight: 600; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.signout { margin-top: 1.5rem; }
+.caption { color: var(--muted); }
+.info { background: #eef1f8; border-radius: 6px; padding: .8rem 1rem; }
+.error { background: #fbeaea; color: #8a1f1f; border-radius: 6px; padding: .8rem 1rem; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1.2rem 1.4rem; }
+.button { display: inline-block; border: 1px solid #d9d6df; background: #fff; color: var(--ink); border-radius: 6px; font: inherit; font-size: .82rem; padding: .45rem .9rem; text-decoration: none; cursor: pointer; }
+.button.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.button.primary:hover { background: #35303f; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+  .content { padding: 1.4rem 1.1rem 2rem; }
+}
