@@ -4,6 +4,7 @@ Run with `uvicorn sentra.webapp.app:create_app --factory --proxy-headers`. Every
 access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS, organization users from
 `org.org_users` and current consent. Signed-out, unknown and refused accounts receive no private content.
 Data pages arrive task by task (#216-#220); until then each page shows its heading only.
+`app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
 from pathlib import Path
 import secrets
@@ -19,6 +20,7 @@ from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
 from .pages import BY_SLUG, HOME, PAGES
+from .data import WebData
 from .settings import WebSettings, load_settings
 
 HERE = Path(__file__).resolve().parent
@@ -44,12 +46,15 @@ def google_client(settings):
     return oauth.google
 
 
-def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None):
+def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None, data=None):
     settings = settings or load_settings()
-    org_rows = org_rows or not_connected
+    if data is None and settings.viewer_config:
+        data = WebData.from_file(settings.viewer_config, settings.team_emails)
+    org_rows = org_rows or (data.org_rows if data is not None else not_connected)
     google = google or google_client(settings)
     templates = Jinja2Templates(directory=HERE / 'templates')
     app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.data = data
 
     def message(request, text, status, title='Sentra'):
         return templates.TemplateResponse(request, 'message.html', {'title': title, 'message': text},

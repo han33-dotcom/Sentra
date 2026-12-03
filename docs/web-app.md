@@ -19,8 +19,26 @@ available as the fallback until the parity check in SEN-221 passes; shutting it 
 - Security: host check, HTTPS-only when the origin is HTTPS, same-origin and CSRF-token checks on
   every form post, an 8 KB form limit, a strict Content-Security-Policy (`'self'` only), HSTS,
   `X-Frame-Options: DENY`, `no-store` on every private response, and no API documentation routes.
-- Organization accounts need the viewer database connection, which SEN-214 adds. Until then they
-  get a "not connected yet" message and no page; team operators can sign in.
+
+## Database and Storage connection (SEN-214)
+
+- The app reads the same `[viewer]` settings as the Streamlit viewer, from the hosted viewer's secrets
+  TOML (`SENTRA_WEB_VIEWER_CONFIG`; other tables in the file are ignored). They are validated by the same
+  `viewer_settings` code: the `sentra_viewer` database role, verified TLS with the Supabase certificate
+  (written to a private `0700` temporary folder), and limits no higher than the approved ceilings.
+- `allowed_emails` in that file must equal `SENTRA_WEB_TEAM_EMAILS`, so there is one team list.
+- Organization rows (`org.org_users`, `org.current_consent`) are read with a reader bound to the
+  signed-in, verified email, as in Streamlit. Data pages get a reader limited to the request's access
+  decision (`WebData.reader`), so per-participant checks, row/byte limits and egress reservations are
+  exactly the existing `ViewerReader` ones. No new database role or permission.
+- The published wellness board is downloaded at most once every five minutes and shared between
+  requests (Streamlit downloaded it on page loads). Each user still gets only the people their access
+  allows; the download is charged to the viewer allowance like any other read.
+- The viewer allowance is the ordinary monthly one (`public.sentra_reserve_viewer_egress`); the
+  November-only grant was retired by migration 019. If 019/020 are not yet applied live, the new app
+  has the same allowance limits as Streamlit (SEN-175).
+- Without `SENTRA_WEB_VIEWER_CONFIG`, organization accounts get a "not connected yet" message and no
+  page; team operators can still sign in to the page shell.
 
 ## Settings
 
@@ -33,6 +51,7 @@ All settings are environment variables; nothing secret is committed. See `.env.e
 | `SENTRA_WEB_GOOGLE_CLIENT_ID` / `SENTRA_WEB_GOOGLE_CLIENT_SECRET` | A Google OAuth web client whose redirect URI is `<origin>/auth/callback`. |
 | `SENTRA_WEB_TEAM_EMAILS` | Comma-separated team operator emails (up to 20), the same list as the Streamlit `allowed_emails`. |
 | `SENTRA_WEB_COMMIT` | Optional deployed commit, shown by `/health`. |
+| `SENTRA_WEB_VIEWER_CONFIG` | Path inside the container to the viewer secrets TOML. Docker Compose mounts `SENTRA_WEB_VIEWER_CONFIG_FILE` there read-only. |
 
 ## Run locally
 
