@@ -41,6 +41,9 @@ class SecretTests(unittest.TestCase):
         setup = (DEPLOY / 'setup.sh').read_text(encoding='utf-8')
         self.assertIn('install -d -m 700 "$CONFIG_DIR"', setup)
         self.assertIn('chmod 600 "$CONFIG_DIR/$file"', setup)
+        # the container user (Dockerfile.web) must be able to read the mounted viewer settings
+        self.assertIn('--uid 10001', (ROOT / 'Dockerfile.web').read_text(encoding='utf-8'))
+        self.assertIn('chown 10001:10001 "$CONFIG_DIR/viewer.toml"', setup)
 
     def test_example_settings_hold_placeholders_only(self):
         for line in (DEPLOY / 'web.env.example').read_text(encoding='utf-8').splitlines():
