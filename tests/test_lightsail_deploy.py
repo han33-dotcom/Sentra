@@ -60,6 +60,11 @@ class DeployTests(unittest.TestCase):
         self.assertIn('if start "$current" && healthy "$current"; then', text)
         self.assertIn("b.get('commit')=='$expected'", text)  # the new commit must be the one answering
 
+    def test_only_one_deploy_runs_at_a_time(self):
+        text = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
+        self.assertIn('flock -n 9', text)
+        self.assertLess(text.index('flock -n 9'), text.index('git -C "$REPO_DIR" fetch'))
+
     def test_timer_checks_every_five_minutes(self):
         self.assertIn('OnUnitActiveSec=5min', (DEPLOY / 'sentra-web-deploy.timer').read_text(encoding='utf-8'))
 
