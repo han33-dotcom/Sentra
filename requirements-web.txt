@@ -1,0 +1,13 @@
+# Pinned web app runtime (#212) for the Docker image (Python 3.11, linux).
+# Install after requirements-cloud.txt and requirements-api.txt; then: pip install --no-deps .
+# Versions match the hosted Streamlit viewer's pins in viewer/requirements.txt.
+# reportlab and pillow: PDF reports (#220).
+Authlib==1.8.0
+joserfc==1.7.5
+httpx==0.28.1
+httpcore==1.0.9
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+reportlab==5.0.1
+pillow==12.3.0

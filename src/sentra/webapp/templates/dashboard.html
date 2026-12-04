@@ -1,0 +1,60 @@
+{% extends "navy.html" %}
+{% block heading %}Wellness dashboard{% endblock %}
+{% block page %}
+  {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
+  <p class="nv-intro">{{ intro }}</p>
+
+  <section class="nv-strip" aria-label="Status">
+    {% for tile in tiles %}<div class="nv-tile{% if tile.device %} {{ tile.device|lower }}{% endif %}"><span>{{ tile.label }}</span><strong>{{ tile.value }}</strong></div>
+    {% endfor %}
+  </section>
+  {% if stale %}<p class="nv-alert" role="status">{{ stale }}</p>{% endif %}
+
+  <section class="nv-card" aria-labelledby="collected">
+    <div class="nv-head"><h2 id="collected">Data collected</h2><span>{{ first }} to {{ last }} · a filled square is a day with processed readings</span></div>
+    {% if nobody %}<p class="nv-muted">{{ nobody }}</p>{% else %}
+    <div class="nv-scroll" tabindex="0" role="region" aria-label="Days with data per participant">
+      <table class="nv-grid">
+        <thead><tr><th scope="col">Participant</th>{% for d in days %}<th scope="col" class="nv-day">{{ labels.get(d, '') }}</th>{% endfor %}<th scope="col" class="nv-count">Days</th></tr></thead>
+        <tbody>
+        {% for row in coverage %}<tr>
+          <th scope="row"><span class="nv-code">{{ row.id }}</span> <span class="nv-dev {{ row.device|lower }}">{{ row.device }}</span></th>
+          {% for cell in row.cells %}<td><span class="nv-cell{% if cell.has %} on {{ row.device|lower }}{% endif %}" title="{{ row.id }} · {{ cell.d }}: {{ 'readings' if cell.has else 'no processed readings' }}"></span></td>{% endfor %}
+          <td class="nv-count">{{ row.count }}/{{ days|length }}</td>
+        </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>{% endif %}
+  </section>
+
+  <section aria-labelledby="trends">
+    <div class="nv-head"><h2 id="trends">Group trends</h2><span>Median per device and day · grey ticks: the group's usual level · Fitbit and WHOOP are kept separate</span></div>
+    <div class="nv-charts">
+      {% for card in trends %}<article class="nv-card">
+        <h3>{{ card.title }} <span>({{ card.unit }})</span></h3>
+        {% if card.chart %}{{ card.chart }}{% else %}<p class="nv-muted">Not shown: no device has {{ k }} or more people with this reading on any day.</p>{% endif %}
+      </article>{% endfor %}
+    </div>
+  </section>
+
+  <section class="nv-card" aria-labelledby="look">
+    <div class="nv-head"><h2 id="look">Worth a look</h2><span>Last 7 days · compared with each person's usual</span></div>
+    {% if look_note %}<p class="nv-muted">{{ look_note }}</p>
+    {% elif nobody %}<p class="nv-muted">{{ nobody }}</p>
+    {% elif look %}<ul class="nv-look">
+      {% for item in look %}<li>
+        <span class="nv-code">{{ item.id }}</span>
+        <span class="nv-date">{{ item.day }}</span>
+        <span class="nv-what">{{ item.what }}</span>
+        <span class="nv-val">{{ item.value }} <span>usual {{ item.usual }}</span></span>
+        <span class="nv-pill {{ item.level }}">Provisional</span>
+        <a class="nv-act" href="/p/follow-ups?about={{ item.id }}#record">Follow up</a>
+      </li>{% endfor %}
+    </ul>
+    {% else %}<p class="nv-muted">Nothing stood out in the last 7 days.</p>{% endif %}
+    <p class="nv-response">{{ response }}</p>
+  </section>
+
+  <p class="nv-foot">{{ footer }}</p>
+  {% endif %}
+{% endblock %}

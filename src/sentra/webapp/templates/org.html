@@ -1,0 +1,72 @@
+{% extends "page.html" %}
+{% macro grid(t, label) %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}"><table>
+<thead><tr>{% for c in t.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in t.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endmacro %}
+{% macro tile_row(items) %}
+<div class="metrics">{% for t in items %}<div class="summary"{% if t.help %} title="{{ t.help }}"{% endif %}>
+  <p class="metric-label">{{ t.label }}</p><p class="metric-value">{{ t.value }}</p>{% if t.help %}<p class="caption small">{{ t.help }}</p>{% endif %}
+</div>{% endfor %}</div>
+{% endmacro %}
+{% block page %}
+{% if notice %}<p class="info" role="status">{{ notice }}</p>
+{% elif error %}<p class="error" role="alert">{{ error }}</p>
+<p><a class="button" href="/p/{{ page.slug }}?refresh=1">Check again</a></p>
+{% else %}
+<p><a class="button" href="/p/{{ page.slug }}?refresh=1">Reload {{ {'organization-overview': 'overview', 'profiles': 'profiles', 'trends': 'trends'}[page.slug] }}</a></p>
+{% for text in captions or [] %}<p class="caption">{{ text }}</p>{% endfor %}
+
+{% if page.slug == 'organization-overview' %}
+<h2>Participation</h2>
+{{ tile_row(tiles) }}
+<p class="caption">Each state is counted separately; being connected does not mean recent data arrived.</p>
+{% if pilot %}<p class="caption">{{ pilot }}</p>{% endif %}
+<h2>Group summary</h2>
+{% if info %}<p class="info" role="status">{{ info }}</p>{% else %}
+<form method="get" action="/p/{{ page.slug }}" class="inline">
+  <label>Period<select name="period" data-autosubmit>{% for value, label in periods.items() %}<option value="{{ value }}"{% if value == period %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <button type="submit" class="button">Show</button>
+</form>
+{{ grid(summary, 'Group summary') }}
+<p class="caption">{{ after }}</p>
+{% endif %}
+
+{% elif page.slug == 'profiles' %}
+{% if info %}<p class="info" role="status">{{ info }}</p>{% else %}
+<form method="get" action="/p/{{ page.slug }}" class="inline">
+  <label>Participant ID<select name="participant" data-autosubmit>{% for p in participants %}<option{% if p == participant %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+  <button type="submit" class="button">Show</button>
+</form>
+{% for text in profile_captions or [] %}<p class="caption">{{ text }}</p>{% endfor %}
+{{ grid(table, 'Latest values') }}
+<p class="caption">{{ after }}</p>
+<h2>Observations</h2>
+{% if not observations %}<p class="info" role="status">No observation for the latest published day.</p>{% endif %}
+{% for item in observations %}<section class="panel observation">
+  <p class="eyebrow">{{ item.kind }}</p>
+  <p><strong>{{ item.title }}</strong><br>{{ item.detail }}</p>
+  {% if item.readings %}{{ grid({'columns': ['Reading', 'Value'], 'rows': item.readings}, 'Readings') }}{% endif %}
+  {% for note in item.limitations %}<p class="caption">{{ note }}</p>{% endfor %}
+</section>{% endfor %}
+{% endif %}
+
+{% elif page.slug == 'trends' %}
+<form method="get" action="/p/{{ page.slug }}" class="panel selection">
+  <div class="fields">
+    <label>View<select name="view" data-autosubmit><option value="person"{% if view == 'person' %} selected{% endif %}>One person</option><option value="group"{% if view == 'group' %} selected{% endif %}>Group</option></select></label>
+    <label>Measure<select name="metric" data-autosubmit>{% for key, label in metrics %}<option value="{{ key }}"{% if key == metric %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Period<select name="days" data-autosubmit>{% for n in periods %}<option value="{{ n }}"{% if n == days %} selected{% endif %}>Last {{ n }} days</option>{% endfor %}</select></label>
+    {% if view == 'person' and participants %}<label>Participant ID<select name="participant" data-autosubmit>{% for p in participants %}<option{% if p == participant %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>{% endif %}
+  </div>
+  <div class="actions"><button type="submit" class="button">Show</button></div>
+</form>
+{% if tiles %}{{ tile_row(tiles) }}{% endif %}
+{% if chart %}{{ chart }}{% endif %}
+{% if info %}<p class="info" role="status">{{ info }}</p>{% endif %}
+{% if table %}{{ grid(table, 'Days shown by device') }}{% endif %}
+{% for text in after or [] %}<p class="caption">{{ text }}</p>{% endfor %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -16,9 +16,9 @@ redirect_uri = "http://localhost:8765/callback"
 team_data_agreement = false
 
 [shared]
-confirmed_free_plan = false # Verify the organization billing page before setting true.
-database_bytes = 400000000
-object_bytes = 700000000
-monthly_egress_bytes = 4500000000
-reserve_bytes = 20000000
+confirmed_plan = "" # Set to "pro" after checking the organization billing page (Supabase Pro since 18 Nov 2026).
+database_bytes = 6000000000
+object_bytes = 20000000000
+monthly_egress_bytes = 50000000000
+reserve_bytes = 200000000
 # Encrypted collector/viewer credentials are created beneath .private/shared.

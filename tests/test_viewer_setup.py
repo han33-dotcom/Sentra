@@ -31,17 +31,22 @@ class ViewerSetupTests(unittest.TestCase):
         self.assertNotIn('token_key',result)
         self.assertNotIn('sslrootcert',value['viewer']['db'])
         from sentra.viewer_config import runtime_settings
-        value['viewer']['limits']['database_bytes']=400_000_000
+        self.assertEqual(value['viewer']['confirmed_plan'],'pro')
         with tempfile.TemporaryDirectory() as folder:
             _,limits,_=runtime_settings(value,Path(folder))
-            self.assertEqual(limits.database_bytes-limits.reserve_bytes,380_000_000)
-            value['viewer']['limits']['monthly_egress_bytes']=4_500_000_000
-            self.assertEqual(runtime_settings(value,Path(folder))[1].monthly_egress_bytes,4_500_000_000)
-            value['viewer']['limits']['monthly_egress_bytes']=4_500_000_001
+            self.assertEqual(limits.database_bytes-limits.reserve_bytes,5_800_000_000)
+            value['viewer']['limits']['monthly_egress_bytes']=50_000_000_001  # above the approved ceiling
             with self.assertRaises(SentraError): runtime_settings(value,Path(folder))
-            value['viewer']['limits']['monthly_egress_bytes']=4_500_000_000
-            value['viewer']['limits']['database_bytes']=400_000_001
+            value['viewer']['limits']['monthly_egress_bytes']=50_000_000_000
+            value['viewer']['limits']['database_bytes']=6_000_000_001
             with self.assertRaises(SentraError): runtime_settings(value,Path(folder))
+            # An existing hosted secret with the legacy flag and Free-era limits keeps working.
+            legacy={'viewer':{**{k:v for k,v in value['viewer'].items() if k!='confirmed_plan'},'confirmed_free_plan':True,
+                    'limits':{'database_bytes':400_000_000,'object_bytes':700_000_000,
+                              'monthly_egress_bytes':4_500_000_000,'reserve_bytes':20_000_000}},'auth':value['auth']}
+            self.assertEqual(runtime_settings(legacy,Path(folder))[1].monthly_egress_bytes,4_500_000_000)
+            both={'viewer':{**legacy['viewer'],'confirmed_plan':'pro'},'auth':value['auth']}
+            with self.assertRaises(SentraError): runtime_settings(both,Path(folder))  # exactly one plan field
         with self.assertRaises(SentraError):
             m.build_secrets({**c,'db':{**c['db'],'user':'sentra_collector.test'}},Limits(),
                              'CERT',client,['team@example.test'],'http://localhost:8501')

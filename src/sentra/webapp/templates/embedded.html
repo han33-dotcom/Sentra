@@ -1,0 +1,19 @@
+{% extends layout %}
+{% block page %}
+{% if notice %}<p class="info" role="status">{{ notice }}</p>
+{% elif error %}<p class="error" role="alert">{{ error }}</p>
+<p><a class="button" href="/p/{{ page.slug }}?refresh=1">Check again</a></p>
+{% else %}
+<p><a class="button" href="/p/{{ page.slug }}?refresh=1">Reload {{ 'board' if page.slug == 'wellness-board' else 'reviewer' }}</a></p>
+{% for text in captions or [] %}<p class="caption">{{ text }}</p>
+{% endfor %}
+{% if freshness %}<p class="caption">{{ freshness[0] }}</p>
+{% if freshness[1] %}<p class="{{ freshness[1][0] }}" role="status">{{ freshness[1][1] }}</p>{% endif %}{% endif %}
+{% for text in after or [] %}{% if page.slug == 'wellness-board' %}<p class="caption">{{ text }}</p>{% endif %}
+{% endfor %}
+{% if info %}<p class="info" role="status">{{ info }}</p>{% endif %}
+<iframe class="embedded" src="/p/{{ page.slug }}/view" title="{{ page.title }}" data-fit></iframe>
+{% for text in after or [] %}{% if page.slug != 'wellness-board' %}<p class="caption">{{ text }}</p>{% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}

@@ -128,15 +128,21 @@ and [WHOOP renewal](https://developer.whoop.com/docs/developing/oauth/).
 .venv/Scripts/sentra.exe shared-budget --egress-baseline-bytes VERIFIED_UPPER_BOUND
 ```
 
-The database ceiling is 400 MB with 20 MB reserved: imports stop before 380 MB
-plus the estimated next batch. Objects use 700 MB with 20 MB reserved. Monthly
-uncached egress is capped internally at 4.5 GB (owner-approved November 18, 2026).
-These are decimal MB/GB. Egress
+**Plan and ceilings.** The project has been on Supabase **Pro** since November 18, 2026
+(included: about 8 GB database disk, 100 GB file storage, 250 GB egress per month). Sentra's
+internal ceilings stay well below those, so the spend cap is never approached. The owner
+approved them on November 28, 2026 (#179): database **6 GB** with a **200 MB** reserve
+(imports stop before 5.8 GB plus the estimated next batch), objects **20 GB**, monthly uncached
+egress **50 GB**. They are the defaults in `src/sentra/shared.py` (`Limits`,
+`PRO_INCLUDED`); hosted and local configurations may set lower values. The database enforces
+the transfer ceilings once migration `020_pro_plan_ceilings.sql` is applied. Until each hosted
+configuration is updated, it keeps the stricter values it was created with (400 MB, 700 MB,
+4.5 GB). These are decimal MB/GB. Egress
 is a verified baseline plus conservative reservations, not a billing meter;
 reservations are retained after failures. Verify the baseline at least weekly
 and at each new UTC month. Unknown/stale usage stops operations. Read/download
 checks also consume allowance. Do not reset reservations, silently delete history,
-raise quotas, upgrade plans or add paid runners.
+raise ceilings beyond the approved values or add paid runners.
 
 **Each new UTC month needs its own baseline.** Every read (viewer, collector,
 refresh, backup) is refused until the current month has a baseline verified in the
@@ -147,8 +153,9 @@ the same monthly allowance as everything else and has no allowance of its own. T
 November 2026 hosted-viewer grant (SEN-165, migration 018) ends on December 1, 2026 at 00:00 UTC and
 is removed by migration 019 (SEN-175); its charges remain in the ordinary ledgers.
 
-The owner retained Supabase Pro with no additional spend. The software still requires the legacy configuration field
-`confirmed_free_plan`. Keep the 4.5 GB stop and GitHub's account-wide Actions **$0 budget / Stop usage:
+Configurations confirm the plan with `confirmed_plan = "pro"`. The legacy field
+`confirmed_free_plan = true` is still accepted so existing hosted secrets keep working; replace
+it when each secret is next updated. Keep GitHub's account-wide Actions **$0 budget / Stop usage:
 Yes**. Recheck their dashboards before enabling collection; account-wide allowances are
 shared with other projects. Initial-import growth averages are approximate and
 include gaps/index overhead. They do not promise ongoing capacity.

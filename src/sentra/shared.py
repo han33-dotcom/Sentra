@@ -7,22 +7,32 @@ from .datasets import canonical
 from .errors import SentraError
 from .local_store import CapacityStop,compact_record
 
-# Owner-approved November 18, 2026; retain 500 MB below the Free allowance.
-MONTHLY_EGRESS_CEILING = 4_500_000_000
+# Supabase Pro included quotas (decimal bytes; the project moved from Free to Pro on November 18,
+# 2026). Internal ceilings stay strictly below them, so the spend cap is never reached (#179).
+PRO_INCLUDED = {'database_bytes': 8_000_000_000, 'object_bytes': 100_000_000_000,
+                'monthly_egress_bytes': 250_000_000_000}
+# Owner-approved internal ceilings, November 28, 2026 (#179).
+MONTHLY_EGRESS_CEILING = 50_000_000_000
+
+
+def plan_confirmed(section):
+    """The operator confirmed the hosted plan. `confirmed_plan = "pro"` is current; the legacy
+    `confirmed_free_plan = true` is still accepted so existing hosted secrets keep working."""
+    return section.get('confirmed_plan') == 'pro' or section.get('confirmed_free_plan') is True
 
 
 @dataclass(frozen=True)
 class Limits:
-    database_bytes: int = 400_000_000
-    object_bytes: int = 700_000_000
+    database_bytes: int = 6_000_000_000
+    object_bytes: int = 20_000_000_000
     monthly_egress_bytes: int = MONTHLY_EGRESS_CEILING
-    reserve_bytes: int = 20_000_000
+    reserve_bytes: int = 200_000_000
 
     def __post_init__(self):
-        for value, maximum in ((self.database_bytes, 500_000_000), (self.object_bytes, 1_000_000_000),
-                               (self.monthly_egress_bytes, 5_000_000_000)):
-            if type(value) is not int or not 0 < value < maximum:
-                raise SentraError('Hosted thresholds must be positive integers below the Free allowances.')
+        for key in PRO_INCLUDED:
+            value = getattr(self, key)
+            if type(value) is not int or not 0 < value < PRO_INCLUDED[key]:
+                raise SentraError('Hosted thresholds must be positive integers below the Supabase Pro included quotas.')
         if type(self.reserve_bytes) is not int or not 0 <= self.reserve_bytes < min(self.database_bytes, self.object_bytes):
             raise SentraError('Invalid hosted storage reserve.')
 

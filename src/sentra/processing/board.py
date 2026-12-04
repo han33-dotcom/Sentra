@@ -68,7 +68,7 @@ def payload(daily, devices, *, built_at, source_run=None):
 
 def render(board):
     """Board HTML with the payload embedded; safe against `</script>` inside values."""
-    data = json.dumps(board['people'], separators=(',', ':')).replace('</', '<\\/')
+    data = json.dumps(board['people'], separators=(',', ':')).replace('<', '\\u003c')  # every '<' escaped: no value can close the script or add a tag (#217)
     page = TEMPLATE.read_text(encoding='utf-8')
     return (page.replace('/*__SENTRA_DATA__*/[]', data)
                 .replace('__SENTRA_ASOF__', html.escape(board.get('data_through') or 'no data yet'))

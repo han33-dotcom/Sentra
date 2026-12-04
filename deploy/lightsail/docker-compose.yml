@@ -1,0 +1,46 @@
+# Sentra viewer web app on one AWS Lightsail instance (#215). Used by deploy.sh from /opt/sentra.
+# Private settings live only on the instance in /etc/sentra-web (never in the repository):
+#   web.env      SENTRA_WEB_* variables and SENTRA_WEB_DOMAIN (see docs/aws-hosting.md)
+#   viewer.toml  the hosted viewer's secrets TOML; only its [viewer] table is read
+# Collection is not part of this file.
+name: sentra-web
+
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.web
+    image: sentra-web:${SENTRA_WEB_COMMIT:-local}
+    env_file: /etc/sentra-web/web.env
+    environment:
+      SENTRA_WEB_COMMIT: ${SENTRA_WEB_COMMIT:-unknown}
+      SENTRA_WEB_VIEWER_CONFIG: /run/secrets/viewer.toml
+      # Only Caddy can reach this container (no published port), so its forwarded headers are trusted.
+      FORWARDED_ALLOW_IPS: '*'
+    volumes:
+      - /etc/sentra-web/viewer.toml:/run/secrets/viewer.toml:ro
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8020/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    depends_on: [web]
+    env_file: /etc/sentra-web/web.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy-data:    # HTTPS certificates; kept across deploys
+  caddy-config:
