@@ -179,3 +179,10 @@ class DashboardTests(EmbeddedTestCase):
         view = self.client.get('/p/wellness-board/view').text
         self.assertRegex(view, r'<html lang="en" data-from="\d{4}-\d{2}-\d{2}">')
         self.assertIn('the first day with 5 or more people', self.client.get('/p/wellness-board').text)
+
+    def test_trend_dates_leave_room_for_the_larger_dashboard_text(self):
+        from sentra.webapp import charts
+        rows = [{'d': f'2026-11-{n:02d}', 'value': 60, 'series': 'Fitbit'} for n in range(20, 30)]
+        labels = lambda svg: len(re.findall(r'text-anchor="middle">11-\d\d</text>', str(svg)))
+        self.assertEqual(labels(charts.trend(rows, 'Resting heart rate', 'bpm')), 10)
+        self.assertLess(labels(charts.trend(rows, 'Resting heart rate', 'bpm', label_gap=80)), 10)
