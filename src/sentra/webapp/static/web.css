@@ -101,6 +101,7 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .navy .panel { background: var(--surface); border-color: var(--line); }
 .navy .button { background: var(--surface-2); color: var(--ink); border-color: var(--line2); }
 .navy .embedded { border-radius: 14px; background: #fff; }
+.navy .embedded[src$="wellness-board/view"] { background: #0b1230; border: 1px solid rgba(129,140,248,.16); }
 .nv-main { min-width: 0; padding: 6px 0 40px; }
 .nv-main h1 { font-size: 26px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 4px; }
 .nv-intro, .nv-muted, .nv-head span, .nv-foot { color: var(--muted); }
