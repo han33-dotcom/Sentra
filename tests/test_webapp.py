@@ -115,7 +115,7 @@ class RoleTests(WebAppTestCase):
             with self.subTest(email=email):
                 self.sign_in(email)
                 page = self.client.get('/p/reports')
-                self.assertEqual(page.status_code, 200)
+                self.assertEqual(page.status_code, 503)  # signed in; no data connection in these tests
                 self.assertEqual(self.nav(page.text), MAIN_NAV)
                 self.assertEqual(self.nav(self.client.get('/p/workouts').text), RAW_NAV)
                 self.assertIn(label, page.text)
@@ -128,7 +128,7 @@ class RoleTests(WebAppTestCase):
             with self.subTest(page=page.title):
                 response = self.client.get(f'/p/{page.slug}')
                 # The explorer (#216), board/reviewer (#217) and organization (#218) pages need the data connection.
-                self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218, 219, 232) else 200)
+                self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218, 219, 220, 232) else 200)
                 self.assertIn(f'<h1>{page.title}</h1>', response.text)
                 self.assertEqual('<body class="navy">' in response.text, page.slug in
                                  ('dashboard', 'wellness-board', 'follow-ups', 'reports'))
@@ -159,7 +159,7 @@ class RoleTests(WebAppTestCase):
 
     def test_access_is_rechecked_on_every_request(self):
         self.sign_in('officer@a.test')
-        self.assertEqual(self.client.get('/p/reports').status_code, 200)
+        self.assertEqual(self.client.get('/p/reports').status_code, 503)  # signed in: the page, not sign-in
         calls = self.rows.call_count
         self.rows.return_value = ([dict(USERS[0], active=False)], CONSENTS)  # role removed
         page = self.client.get('/p/trends', follow_redirects=False)
@@ -194,7 +194,7 @@ class SignOutAndCsrfTests(WebAppTestCase):
             with self.subTest(headers=headers, data=data):
                 self.assertEqual(self.client.post('/logout', data=data, headers=headers,
                                                   follow_redirects=False).status_code, 403)
-                self.assertEqual(self.client.get('/p/reports').status_code, 200)
+                self.assertEqual(self.client.get('/p/reports').status_code, 503)  # still signed in
         done = self.client.post('/logout', data={'csrf': token}, headers={'origin': ORIGIN}, follow_redirects=False)
         self.assertEqual(done.status_code, 303)
         self.assertEqual(self.client.get('/p/sleep', follow_redirects=False).status_code, 303)

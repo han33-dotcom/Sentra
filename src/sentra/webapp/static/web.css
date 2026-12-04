@@ -170,3 +170,13 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
 .nv-table th, .nv-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); background: none; position: static; color: var(--ink); white-space: normal; }
 .nv-table th { color: var(--muted); font-weight: 600; }
+
+/* Reports (#220) in the navy app */
+.nv-choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.nv-choice legend { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.navy label.nv-radio { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; }
+.nv-downloads { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.nv-report h2 { font-size: 20px; margin: 0 0 8px; }
+.nv-report h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 18px 0 6px; }
+.nv-report h4 { font-size: 14px; margin: 14px 0 4px; color: var(--accent-ink); }
+.nv-report p, .nv-report li { color: var(--ink); }

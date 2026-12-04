@@ -153,6 +153,18 @@ password come from the `[followups]` table of the same viewer settings file; wit
 recording is not configured. Notes are plain text. Each "Worth a look" line on the dashboard links to
 Follow-ups with that person preselected.
 
+## Reports (SEN-220)
+
+**Reports** (`webapp/reportpage.py`, `templates/reports.html`) is the Streamlit `reports_page` in the navy
+app. The report is built by `sentra.reports.build` unchanged, from the same inputs: the overview's group data,
+the individually scoped board, the follow-ups this user may read and, for a demonstration copy, only people
+who agreed to demonstrations (in group figures too). Choose a period (7, 14 or 28 days), the demonstration
+copy and which permitted people get individual sections; the preview and both files come from the same
+`reports.blocks`. Downloads post to `/p/reports/download` with the session token and `kind=pdf` or `kind=md`;
+the report is rebuilt from the current access decision, so a withdrawal applies to the next download. Only
+people the user may see individually are offered or included. The Docker image installs `reportlab` and
+`pillow` for the PDF.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.
