@@ -140,6 +140,31 @@ the original layout (`templates/page.html`), whose sidebar lists only them and l
 dashboard. No page was removed and access per page is unchanged. Pages that are not built yet use
 `templates/placeholder.html` in their section's layout.
 
+## Follow-ups (SEN-219)
+
+**Follow-ups** (`webapp/followups.py`, `templates/follow_ups.html`) is the Streamlit `follow_ups_page` in the
+navy app, with the same rules from `sentra.follow_ups`: officers record and update, the assignee updates their
+own, reviewers and the team read; a follow-up about someone who stopped sharing is shown closed. Reads use
+`ViewerReader.follow_up_rows` with scope and status applied before the page limit; each filter (Open and
+ongoing, Resolved, All) is its own read. Writes post to `/p/follow-ups/record` and
+`/p/follow-ups/<id>/update`: the session token is checked, access is resolved again, and the write goes
+through the follow-up role (`FollowUpWriter`, migration 010), which re-checks every rule. The role's user and
+password come from the `[followups]` table of the same viewer settings file; without it the page says
+recording is not configured. Notes are plain text. Each "Worth a look" line on the dashboard links to
+Follow-ups with that person preselected.
+
+## Reports (SEN-220)
+
+**Reports** (`webapp/reportpage.py`, `templates/reports.html`) is the Streamlit `reports_page` in the navy
+app. The report is built by `sentra.reports.build` unchanged, from the same inputs: the overview's group data,
+the individually scoped board, the follow-ups this user may read and, for a demonstration copy, only people
+who agreed to demonstrations (in group figures too). Choose a period (7, 14 or 28 days), the demonstration
+copy and which permitted people get individual sections; the preview and both files come from the same
+`reports.blocks`. Downloads post to `/p/reports/download` with the session token and `kind=pdf` or `kind=md`;
+the report is rebuilt from the current access decision, so a withdrawal applies to the next download. Only
+people the user may see individually are offered or included. The Docker image installs `reportlab` and
+`pillow` for the PDF.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

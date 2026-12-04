@@ -201,7 +201,7 @@ class AppConnectionTests(unittest.TestCase):
         google.next_claims = claims('officer@a.test')
         client.get('/login', follow_redirects=False)
         self.assertEqual(client.get('/auth/callback', follow_redirects=False).status_code, 303)
-        page = client.get('/p/follow-ups')
+        page = client.get('/p/wellness-board')
         self.assertEqual(page.status_code, 200)
         self.assertIn('org-a · officer', page.text)
         self.assertTrue(all(reader.closed for reader in FakeReader.made))

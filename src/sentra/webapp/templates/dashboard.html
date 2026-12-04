@@ -48,6 +48,7 @@
         <span class="nv-what">{{ item.what }}</span>
         <span class="nv-val">{{ item.value }} <span>usual {{ item.usual }}</span></span>
         <span class="nv-pill {{ item.level }}">Provisional</span>
+        <a class="nv-act" href="/p/follow-ups?about={{ item.id }}#record">Follow up</a>
       </li>{% endfor %}
     </ul>
     {% else %}<p class="nv-muted">Nothing stood out in the last 7 days.</p>{% endif %}

@@ -21,7 +21,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import dashboard, embedded, explorer, orgpages
+from . import dashboard, embedded, explorer, followups, orgpages, reportpage
 from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -100,6 +100,10 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return org_page(request, access, current)
         if current.slug in dashboard.SLUGS:
             return org_page(request, access, current, dashboard.PAGES, 'dashboard.html')
+        if current.slug in followups.SLUGS:
+            return org_page(request, access, current, followups.PAGES, 'follow_ups.html')
+        if current.slug in reportpage.SLUGS:
+            return org_page(request, access, current, reportpage.PAGES, 'reports.html')
         return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current))
 
     def explorer_refusal(request, access, current):
@@ -187,22 +191,82 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         return templates.TemplateResponse(request, 'embedded.html', shell(request, access, current, **values),
                                           status_code=status)
 
-    def org_page(request, access, current, pages=orgpages.PAGES, template='org.html'):
+    def org_page(request, access, current, pages=orgpages.PAGES, template='org.html', error=None, status=200):
         """Organization overview, Profiles or Trends (#218), or the dashboard (#232), for every signed-in role."""
         if data is None:
             return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current,
                                               notice=NOT_CONNECTED), status_code=503)
         query = dict(request.query_params)
-        values, status = {}, 200
+        query['person'] = request.query_params.getlist('person')  # Reports: several individual sections
+        values = {}
         try:
             with data.reader(access) as reader:
                 values = pages[current.slug](data, reader, access, query, refresh=query.get('refresh') == '1')
+            if error:
+                values['error'] = error
         except SentraError as error:
             values, status = {'error': str(error)}, 400
         except Exception:
             values, status = {'error': explorer.STOPPED}, 503
         return templates.TemplateResponse(request, template, shell(request, access, current, **values),
                                           status_code=status)
+
+    @app.post('/p/follow-ups/record')
+    async def follow_up_record(request: Request):
+        return await follow_up_write(request, None)
+
+    @app.post('/p/follow-ups/{follow_up_id}/update')
+    async def follow_up_update(request: Request, follow_up_id: int):
+        return await follow_up_write(request, follow_up_id)
+
+    async def follow_up_write(request, follow_up_id):
+        """Record or update a follow-up (#219): CSRF, fresh access decision, then the follow-up role."""
+        form = {k: v[0] for k, v in parse_qs((await request.body()).decode('utf-8', 'replace')).items()}
+        access, refused = decide(request)
+        if refused:
+            return refused
+        if not secrets.compare_digest(form.get('csrf', ''), request.session.get('csrf', '')):
+            return message(request, 'Please save from the Sentra page.', 403)
+        current = BY_SLUG['follow-ups']
+        if data is None:
+            return org_page(request, access, current, followups.PAGES, 'follow_ups.html')
+        try:
+            if follow_up_id is None:
+                followups.record(data, access, form)
+            else:
+                with data.reader(access) as reader:
+                    followups.update(data, reader, access, follow_up_id, form)
+        except SentraError as error:
+            return org_page(request, access, current, followups.PAGES, 'follow_ups.html', error=str(error), status=400)
+        except Exception:
+            return org_page(request, access, current, followups.PAGES, 'follow_ups.html', error=explorer.STOPPED,
+                            status=503)
+        return RedirectResponse('/p/follow-ups?saved=' + ('recorded' if follow_up_id is None else 'updated'),
+                                status_code=303)
+
+    @app.post('/p/reports/download')
+    async def report_download(request: Request):
+        """The report as Markdown or PDF (#220), rebuilt from the current access decision."""
+        fields = parse_qs((await request.body()).decode('utf-8', 'replace'))
+        form = {k: v[0] for k, v in fields.items()}
+        form['person'] = fields.get('person', [])
+        access, refused = decide(request)
+        if refused:
+            return refused
+        if not secrets.compare_digest(form.get('csrf', ''), request.session.get('csrf', '')):
+            return message(request, 'Please download from the Sentra page.', 403)
+        if form.get('kind') not in reportpage.KINDS:
+            return message(request, 'Page not found.', 404)
+        if data is None:
+            return message(request, NOT_CONNECTED, 503)
+        try:
+            with data.reader(access) as reader:
+                payload, name, mime = reportpage.download(data, reader, access, form, form['kind'])
+        except SentraError as error:
+            return message(request, str(error), 400)
+        except Exception:
+            return message(request, explorer.STOPPED, 503)
+        return Response(payload, media_type=mime, headers={'Content-Disposition': f'attachment; filename="{name}"'})
 
     @app.get('/p/{slug}/view', response_class=HTMLResponse)
     def embedded_view(request: Request, slug: str):

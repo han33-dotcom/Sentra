@@ -1,0 +1,111 @@
+"""Follow-ups (#219): the Streamlit `follow_ups_page` and `save_follow_up`, in the navy app.
+
+Reads use `ViewerReader.follow_up_rows` scoped by the access decision before its page limit, and the shared
+rules in `sentra.follow_ups` (who sees, records and updates what). Writes go through the separate follow-up
+role (`FollowUpWriter`, migration 010), which re-checks every rule in the database; the page only decides what
+to offer. Every form post is CSRF-checked by the app and re-resolves access before writing.
+"""
+from ..errors import SentraError
+from ..follow_ups import (GUIDANCE, NOTE_LIMIT, STATUSES, assignees, can_record, can_update, clean_note, history,
+                          visible)
+from ..viewer_data import BEIRUT
+
+SLUGS = ('follow-ups',)
+GROUP = 'group'
+FILTERS = {'open': ('Open and ongoing', ('open', 'ongoing')), 'resolved': ('Resolved', ('resolved',)),
+           'all': ('All', None)}
+INTRO = ('Follow-ups record what was observed and agreed in health-and-safety conversations: a recheck, sleep '
+         'and lifestyle feedback, or a suggestion to see a physician. They are not medical records or diagnoses.')
+NOT_CONFIGURED = ('Follow-up recording is not configured yet. Ask the operator to apply migration 010 and add the '
+                  'followups secret.')
+NO_ASSIGNEE = 'Choose who the follow-up is assigned to.'
+SAVED = {'recorded': 'Follow-up recorded.', 'updated': 'Follow-up updated.'}
+TEAM_NOTE = 'Team operators can read follow-ups; organization officers record and update them.'
+REVIEWER_NOTE = 'Officers record follow-ups; you can update the ones assigned to you.'
+
+
+def shown_filter(query):
+    return query.get('show') if query.get('show') in FILTERS else 'open'
+
+
+def load(reader, access, show):
+    """Follow-ups this user may read under one filter, newest first (scope and status before the page limit)."""
+    statuses = FILTERS[show][1]
+    if access.is_team:
+        rows, events = reader.follow_up_rows(statuses=statuses)
+    else:
+        rows, events = reader.follow_up_rows(access.org_id, sorted(access.individuals), statuses=statuses)
+    items = visible(history(rows, events), access)
+    return [i for i in items if statuses is None or i['status'] in statuses]
+
+
+def people(data, access):
+    """Active officers and reviewers of the user's organization (assignees)."""
+    return assignees(data.org_rows(access.email)[0], access.org_id) if access.org_id else []
+
+
+def stamp(value):
+    return value.astimezone(BEIRUT).strftime('%Y-%m-%d %H:%M')
+
+
+def follow_ups(data, reader, access, query, refresh=False):
+    """Values for `follow_ups.html`."""
+    show = shown_filter(query)
+    staff = people(data, access)
+    items = []
+    for item in load(reader, access, show):
+        items.append({
+            'id': item['follow_up_id'],
+            'about': 'Participant ' + item['participant_id'] if item['participant_id'] else 'Group',
+            'status': item['status'], 'assignee': item['assignee'], 'note': item['note'],
+            'updated': stamp(item['updated_at']), 'org': item['org_id'] if access.is_team else None,
+            'closed_reason': item['closed_reason'],
+            'events': [{'at': stamp(e['recorded_at']), 'by': e['actor'], 'status': e['status'],
+                        'assignee': e['assignee'], 'note': e['note']} for e in item['events']],
+            'partial': None if item['history_complete'] else
+            f"Showing the latest {len(item['events'])} of {item['event_count']} events.",
+            'editable': can_update(access, item), 'assignee_active': item['assignee'] in staff})
+    about = query.get('about') if query.get('about') in access.individuals else GROUP
+    return {'intro': INTRO, 'guidance': GUIDANCE, 'limit': NOTE_LIMIT, 'statuses': STATUSES,
+            'filters': {k: v[0] for k, v in FILTERS.items()}, 'show': show, 'items': items,
+            'recorder': can_record(access), 'subjects': sorted(access.individuals), 'about': about,
+            'people': staff, 'saved': SAVED.get(query.get('saved')),
+            'role_note': None if can_record(access) else TEAM_NOTE if access.is_team else REVIEWER_NOTE}
+
+
+def record(data, access, form):
+    """Open a follow-up for an officer; raises SentraError with the reason when nothing was saved."""
+    if not can_record(access):
+        raise SentraError('Only organization officers record follow-ups.')
+    about = form.get('about') or GROUP
+    if about != GROUP and about not in access.individuals:
+        raise SentraError('Only participants who share individual details with your organization can be chosen.')
+    assignee = form.get('assignee') or ''
+    if assignee not in people(data, access):
+        raise SentraError(NO_ASSIGNEE)
+    note = clean_note(form.get('note'))
+    with data.follow_up_writer() as writer:
+        if writer is None:
+            raise SentraError(NOT_CONFIGURED)
+        writer.open(access.email, access.org_id, None if about == GROUP else about, assignee, note)
+
+
+def update(data, reader, access, follow_up_id, form):
+    """Update a visible follow-up this user may change; raises SentraError when nothing was saved."""
+    item = next((i for i in load(reader, access, 'all') if i['follow_up_id'] == follow_up_id), None)
+    if item is None or not can_update(access, item):
+        raise SentraError('This follow-up cannot be updated from your account.')
+    status = form.get('status')
+    if status not in STATUSES:
+        raise SentraError('Choose a status.')
+    assignee = form.get('assignee') or ''
+    if assignee not in people(data, access):
+        raise SentraError(NO_ASSIGNEE)
+    note = clean_note(form.get('note'))
+    with data.follow_up_writer() as writer:
+        if writer is None:
+            raise SentraError(NOT_CONFIGURED)
+        writer.update(access.email, follow_up_id, status, assignee, note)
+
+
+PAGES = {'follow-ups': follow_ups}

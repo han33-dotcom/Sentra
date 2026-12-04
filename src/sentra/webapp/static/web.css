@@ -148,3 +148,35 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 @media (max-width: 860px) { .nv-charts { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) { .nv-layout { grid-template-columns: minmax(0, 1fr); } .nv-side { position: static; } }
 @media (max-width: 640px) { .nv-card { padding: 14px; } .nv-grid { min-width: 640px; } }
+
+/* Follow-ups (#219) in the navy app */
+.nv-act { font-size: 12.5px; font-weight: 600; border: 1px solid var(--line2); border-radius: 999px; padding: 2px 10px; text-decoration: none; }
+.nv-ok { background: rgba(94,230,181,.13); color: #5ee6b5; border-radius: 10px; padding: 10px 14px; }
+.nv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 16px; align-items: end; margin-top: 10px; }
+.nv-form .wide { grid-column: 1 / -1; }
+.navy label { color: var(--muted); }
+.navy select, .navy input[type="text"], .navy textarea { font: inherit; font-size: 14px; color: var(--ink); background: #0b1230;
+  border: 1px solid var(--line2); border-radius: 8px; padding: 7px 9px; width: 100%; min-width: 0; }
+.navy .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nv-form button { justify-self: start; }
+.nv-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; }
+.nv-filter a { text-decoration: none; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.nv-filter a.on { color: var(--accent-ink); border-color: var(--line2); background: rgba(109,109,255,.18); }
+.nv-follow h3 { text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--ink); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.nv-note { white-space: pre-wrap; margin: 8px 0; }
+.nv-pill.status-ongoing { color: var(--fitbit); background: rgba(79,168,255,.14); }
+.nv-pill.status-resolved { color: #5ee6b5; background: rgba(94,230,181,.13); }
+.navy details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; margin: 6px 0; }
+.nv-table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.nv-table th, .nv-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); background: none; position: static; color: var(--ink); white-space: normal; }
+.nv-table th { color: var(--muted); font-weight: 600; }
+
+/* Reports (#220) in the navy app */
+.nv-choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.nv-choice legend { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.navy label.nv-radio { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; }
+.nv-downloads { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.nv-report h2 { font-size: 20px; margin: 0 0 8px; }
+.nv-report h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 18px 0 6px; }
+.nv-report h4 { font-size: 14px; margin: 14px 0 4px; color: var(--accent-ink); }
+.nv-report p, .nv-report li { color: var(--ink); }

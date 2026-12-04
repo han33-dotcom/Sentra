@@ -27,8 +27,11 @@ MISMATCH = ('The team list in SENTRA_WEB_TEAM_EMAILS differs from allowed_emails
 
 
 class WebData:
-    def __init__(self, credentials, limits, *, reader=ViewerReader, clock=time.monotonic):
+    def __init__(self, credentials, limits, *, reader=ViewerReader, clock=time.monotonic, follow_ups=None,
+                 writer=None):
         self.credentials, self.limits, self.reader_class, self.clock = credentials, limits, reader, clock
+        self.follow_ups = follow_ups  # the `[followups]` table: the follow-up role's user and password (#219)
+        self.writer_class = writer
         self._board, self._board_at = None, None
         self._lock = threading.Lock()
         self._kept, self._keep_lock = {}, threading.Lock()
@@ -46,7 +49,22 @@ class WebData:
         credentials, limits, allowed = viewer_settings({'viewer': secrets.get('viewer')}, folder)
         if tuple(allowed) != tuple(team_emails):
             raise SentraError(MISMATCH)
-        return cls(credentials, limits, **kwargs)
+        return cls(credentials, limits, follow_ups=secrets.get('followups'), **kwargs)
+
+    @contextmanager
+    def follow_up_writer(self):
+        """The follow-up role's connection (#219), or None when the operator has not configured it."""
+        from ..follow_up_store import FollowUpWriter, follow_up_credentials
+        settings = follow_up_credentials({'followups': self.follow_ups} if self.follow_ups is not None else {},
+                                         self.credentials)
+        if settings is None:
+            yield None
+            return
+        writer = (self.writer_class or FollowUpWriter)(settings)
+        try:
+            yield writer
+        finally:
+            writer.close()
 
     def org_rows(self, email):
         """Organization users and current consent, read with a reader bound to the verified identity only."""
