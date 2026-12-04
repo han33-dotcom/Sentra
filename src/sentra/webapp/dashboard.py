@@ -144,7 +144,7 @@ def trends(people, days):
         if rows:
             card['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=170,
                                          colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
-                                         lines=True, alt=f'Group {title.lower()} by day, per device')
+                                         lines=True, label_gap=80, alt=f'Group {title.lower()} by day, per device')
         cards.append(card)
     return cards
 

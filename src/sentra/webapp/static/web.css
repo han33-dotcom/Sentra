@@ -123,11 +123,11 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-grid { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 0; font-size: 12px; }
 .nv-grid th, .nv-grid td { border: 0; padding: 0; background: none; position: static; white-space: nowrap; text-align: left; font-weight: 500; }
 .nv-grid thead th { color: var(--faint); font-size: 10.5px; height: 18px; overflow: visible; max-width: 0; }
-.nv-grid th[scope="row"] { padding-right: 10px; }
-.nv-day { width: 2.4%; }
+.nv-grid th[scope="row"] { padding-right: 10px; width: 1%; }
+.nv-day { width: auto; }  /* #241: day columns share the width, however many days are shown */
 .nv-cell { display: block; height: 18px; min-width: 9px; border-radius: 4px; background: var(--gap); }
 .nv-cell.on { background: var(--accent); } .nv-cell.on.fitbit { background: var(--fitbit); } .nv-cell.on.whoop { background: var(--whoop); }
-.nv-count { color: var(--muted); padding-left: 8px !important; text-align: right; }
+.nv-count { color: var(--muted); padding-left: 8px !important; text-align: right; width: 1%; }
 .nv-code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 600; }
 .nv-dev { font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--surface-2); color: var(--muted); }
 .nv-dev.fitbit { color: var(--fitbit); } .nv-dev.whoop { color: var(--whoop); }

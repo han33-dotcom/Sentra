@@ -135,12 +135,13 @@ USUAL = '#a59fb0'
 
 
 def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Daily values', colors=None,
-          usual_label='Own baseline', zero=True, lines=False):
+          usual_label='Own baseline', zero=True, lines=False, label_gap=44):
     """`trend_chart` (#218): one dot per daily value on a full date axis (empty days stay empty), optional grey
     ticks for the person's own baseline, and one colour per series (device) with a legend when `color` is None.
     `colors` fixes a series' colour by name; `usual_label` names the grey ticks in their tooltips; `zero=False`
     fits the value axis to the data instead of starting it at zero. `lines=True` joins a series' values on
-    consecutive days only, so a missing day still breaks the line and nothing is drawn across it (#241)."""
+    consecutive days only, so a missing day still breaks the line and nothing is drawn across it (#241).
+    `label_gap` is the room one date label needs; pages that draw larger chart text pass more."""
     days = list(dict.fromkeys(r['d'] for r in rows))
     shown = [r for r in rows if r['value'] is not None]
     usual = [r for r in rows if baseline and r.get('baseline') is not None]
@@ -149,7 +150,7 @@ def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Dai
     parts, y = _frame(height, min(floor + numbers), max(floor + numbers), f'{label} ({unit})')
     width = WIDTH - LEFT - RIGHT
     band = width / max(1, len(days))
-    stride = max(1, math.ceil(len(days) * 44 / width))
+    stride = max(1, math.ceil(len(days) * label_gap / width))
 
     def x(day):
         return LEFT + band * (days.index(day) + .5)
