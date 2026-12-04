@@ -13,9 +13,10 @@ and leave suppressed below k (`sentra.reviewer.live`).
 from datetime import date
 import secrets
 
+from ..access import K_ANONYMITY
 from ..curated import stamp
-from ..organization import team_scope
-from ..processing.board import render as render_board
+from ..organization import is_number, team_scope, valid_days
+from ..processing.board import FIELDS, render as render_board
 from ..reviewer.live import payload, render as render_reviewer
 from ..viewer_data import civil_day
 from .explorer import beirut_today, freshness
@@ -67,6 +68,32 @@ def navy(page):
     return page.replace('</style>', '</style>' + NAVY_BOARD, 1)
 
 
+READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
+
+
+def collecting_since(people, days=None):
+    """The first day on which at least K_ANONYMITY people have any processed reading (#241), or None.
+
+    Grids and trends start there instead of showing weeks before most people joined. Only the view
+    starts later: no reading is dropped, filled in or changed, and earlier days stay on the Raw data pages.
+    With `days`, only those days are considered."""
+    counts = {}
+    for person in people:
+        for day in valid_days(person):
+            if (days is None or day['d'] in days) and any(is_number(day.get(k)) for k in READINGS):
+                counts[day['d']] = counts.get(day['d'], 0) + 1
+    return min((d for d, n in counts.items() if n >= K_ANONYMITY), default=None)
+
+
+def from_day(page, day):
+    """Tell the board to start its timeline and trends at `day` (an ISO date it reads from `data-from`)."""
+    if day is None:
+        return page
+    if '<html lang="en">' not in page:
+        raise ValueError('embedded page must start with <html lang="en">')
+    return page.replace('<html lang="en">', f'<html lang="en" data-from="{date.fromisoformat(day).isoformat()}">', 1)
+
+
 def with_nonce(page, nonce):
     """Mark the document's one inline script. Embedded data escapes every '<', so it cannot add another."""
     if page.count('<script>') != 1:
@@ -79,9 +106,15 @@ def board(data, reader, access, refresh=False):
     shown = data.board(reader, access, refresh=refresh)
     latest = civil_day(shown.get('data_through'))
     published = stamp(shown.get('built_at'))
+    since = collecting_since(shown.get('people') or ())
+    captions = ["Wellness indicators against each person's own recent pattern; not a medical assessment. "
+                f'Thresholds: {shown.get("thresholds_status") or "v0 — pending medical expert sign-off"}.']
+    if since:
+        captions.append(f'The day-by-day view and trends start on {since}, the first day with {K_ANONYMITY} or more '
+                        'people; earlier days stay on the Raw data pages.')
     return shown, {
-        'captions': ["Wellness indicators against each person's own recent pattern; not a medical assessment. "
-                     f'Thresholds: {shown.get("thresholds_status") or "v0 — pending medical expert sign-off"}.'],
+        'since': since,
+        'captions': captions,
         'freshness': freshness(date.fromisoformat(latest) if latest else None, beirut_today()),
         'after': ['Board published: ' + (published.isoformat() + ' · Asia/Beirut' if published else 'Not supplied')
                   + '. Publication time is separate from measurement dates. Reloading checks the published board.'],
@@ -124,7 +157,8 @@ def document(slug, data, reader, access):
     """(html, policy) for `/p/<slug>/view`."""
     nonce = secrets.token_urlsafe(18)
     if slug == 'wellness-board':
-        page = navy(render_board(board(data, reader, access)[0]))
+        shown, values = board(data, reader, access)
+        page = navy(from_day(render_board(shown), values['since']))
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])
     return with_nonce(fit_frame(page), nonce), view_policy(nonce, slug)

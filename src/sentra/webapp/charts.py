@@ -135,11 +135,12 @@ USUAL = '#a59fb0'
 
 
 def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Daily values', colors=None,
-          usual_label='Own baseline', zero=True):
+          usual_label='Own baseline', zero=True, lines=False):
     """`trend_chart` (#218): one dot per daily value on a full date axis (empty days stay empty), optional grey
     ticks for the person's own baseline, and one colour per series (device) with a legend when `color` is None.
     `colors` fixes a series' colour by name; `usual_label` names the grey ticks in their tooltips; `zero=False`
-    fits the value axis to the data instead of starting it at zero."""
+    fits the value axis to the data instead of starting it at zero. `lines=True` joins a series' values on
+    consecutive days only, so a missing day still breaks the line and nothing is drawn across it (#241)."""
     days = list(dict.fromkeys(r['d'] for r in rows))
     shown = [r for r in rows if r['value'] is not None]
     usual = [r for r in rows if baseline and r.get('baseline') is not None]
@@ -164,6 +165,14 @@ def trend(rows, label, unit, *, baseline=False, color=None, height=240, alt='Dai
                      f'({escape(unit)}): {exact(r["baseline"])}</title></line>')
     names = list(dict.fromkeys(r.get('series', 'Value') for r in shown))
     colours = {name: color or (colors or {}).get(name) or SERIES[i % len(SERIES)] for i, name in enumerate(names)}
+    if lines:
+        for name in names:
+            points = {r['d']: r['value'] for r in shown if r.get('series', 'Value') == name}
+            for before, after in zip(days, days[1:]):
+                if before in points and after in points:
+                    parts.append(f'<line class="trend" x1="{x(before):.1f}" y1="{y(points[before]):.1f}" '
+                                 f'x2="{x(after):.1f}" y2="{y(points[after]):.1f}" stroke="{colours[name]}" '
+                                 'stroke-width="2" stroke-opacity=".7"/>')
     for r in shown:
         name = r.get('series', 'Value')
         parts.append(f'<circle cx="{x(r["d"]):.1f}" cy="{y(r["value"]):.1f}" r="4.5" fill="{colours[name]}" '

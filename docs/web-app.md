@@ -172,6 +172,15 @@ board's own stylesheet and overrides its color variables, which the cards, day g
 read. Only colors change; the statuses keep their meaning. `board/board.html`, the Streamlit viewer and the
 Reviewer keep their own design.
 
+## Views fitted to the days with data (SEN-241)
+
+The dashboard's grid and group trends, and the Wellness board's day-by-day view and trends in the web app,
+start on the first day on which at least k people have processed readings (`embedded.collecting_since`), and
+never show fewer than 14 days on the dashboard. A caption says so and points to Raw data for earlier days. The board
+reads the start from `data-from` on its `<html>` element; without it (Streamlit) it is unchanged, and its cards
+still count every day. Group trend points on consecutive days are joined by lines; a missing day breaks the
+line. No reading is dropped, filled in or changed.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

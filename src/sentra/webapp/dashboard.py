@@ -22,12 +22,13 @@ from ..organization import KNOWN_DEVICES, is_number, latest_group_day, shown_cou
 from ..processing.board import FIELDS
 from ..processing.pipeline import ASSESSMENT_VERSION
 from . import charts
-from .embedded import organization
+from .embedded import collecting_since, organization
 from .explorer import beirut_today
 
 SLUGS = ('dashboard',)
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 DAYS = 30  # coverage and trend window, ending on the latest measurement day
+MIN_DAYS = 14  # #241: the window starts when the group was collecting, but never shows fewer days
 RECENT = 7  # "Worth a look" window
 STALE_DAYS = 2  # older than this, the strip says no new data has arrived
 PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
@@ -143,7 +144,7 @@ def trends(people, days):
         if rows:
             card['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=170,
                                          colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
-                                         alt=f'Group {title.lower()} by day, per device')
+                                         lines=True, alt=f'Group {title.lower()} by day, per device')
         cards.append(card)
     return cards
 
@@ -178,10 +179,14 @@ def dashboard(data, reader, access, query, refresh=False):
     latest, tiles, stale = status(group, enrolled, people, catalog, access, today)
     end = max(latest, today - timedelta(days=1)) if latest else today - timedelta(days=1)
     days = window(end, DAYS)
+    since = collecting_since(people, set(days))  # #241: start when the group was collecting, not weeks before
+    if since and since > days[0]:
+        days = days[min(days.index(since), DAYS - MIN_DAYS):]
     shown = sorted((p for p in people if access.can_view_individual(p.get('id'))), key=lambda p: p['id'])
     look, look_note = worth_a_look(shown, days, group.get('assessment_version'))
     return {'intro': INTRO, 'k': K_ANONYMITY, 'tiles': tiles, 'stale': stale, 'days': days,
             'labels': {d: label(d) for d in days[::-7]}, 'first': label(days[0]), 'last': label(days[-1]),
+            'trimmed': since is not None and len(days) < DAYS,
             'coverage': coverage(shown, days),
             'nobody': None if shown else NOBODY, 'trends': trends(people, days),
             'look': look, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER}

@@ -219,7 +219,10 @@ DATA.forEach((p,i) => {
 });
 
 /* ---------- timeline ---------- */
-const all = [...new Set(DATA.flatMap(p=>p.days.map(d=>d.d)))].sort();
+// An embedding page may start the timeline and trends later (data-from, #241); cards still count every day.
+const FROM = ((document.documentElement.dataset||{}).from||'').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] || '';
+const every = [...new Set(DATA.flatMap(p=>p.days.map(d=>d.d)))].sort();
+const all = FROM && every.some(d=>d>=FROM) ? every.filter(d=>d>=FROM) : every;
 const start = new Date(all[0]+'T00:00:00Z'), end = new Date(all[all.length-1]+'T00:00:00Z');
 const days = []; for (let t=new Date(start); t<=end; t.setUTCDate(t.getUTCDate()+1)) days.push(t.toISOString().slice(0,10));
 const tl = document.getElementById('tl'), tip = document.getElementById('tip');

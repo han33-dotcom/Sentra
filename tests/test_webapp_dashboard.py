@@ -77,11 +77,13 @@ class DashboardTests(EmbeddedTestCase):
         self.sign_in('officer@a.test')
         text = self.home()
         cells = re.findall(r'class="nv-cell([^"]*)" title="p91 · ([0-9-]+): ([^"]+)"', text)
-        self.assertEqual(len(cells), dashboard.DAYS)
+        # Five people contribute only on the last two days, so the window starts as late as it may (#241).
+        self.assertEqual(len(cells), dashboard.MIN_DAYS)
         filled = {d for kind, d, _ in cells if ' on' in kind}
         expected = {(today() - timedelta(days=n)).isoformat() for n in (9, 2, 1)}
         self.assertEqual(filled, expected)
-        self.assertIn('3/30', text)
+        self.assertIn(f'3/{dashboard.MIN_DAYS}', text)
+        self.assertIn('from the first day with 5 or more people (earlier days are in Raw data)', text)
 
     def test_group_trends_keep_devices_apart_and_need_k_contributors(self):
         self.sign_in('officer@a.test')  # contributors p91-p95: exactly five Fitbit people
@@ -93,7 +95,7 @@ class DashboardTests(EmbeddedTestCase):
         EveryoneReader.consents = consents({'p95': ('org-a', 'group_only', True)})  # one withdrawal: four left
         text = self.home()
         self.assertEqual(text.count('<svg class="chart"'), 0)
-        self.assertEqual(text.count('Not shown: no device has 5 or more people'), len(dashboard.MEASURES))
+        self.assertEqual(text.count('Not shown yet. A group figure needs 5 or more people'), len(dashboard.MEASURES))
 
     def test_sleep_is_drawn_in_hours(self):
         self.sign_in('team@example.test')
@@ -152,3 +154,28 @@ class DashboardTests(EmbeddedTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('egress allowance', response.text)
         self.assertEqual(ids(response.text), set())
+
+    def test_window_starts_when_the_group_was_collecting(self):
+        from sentra.webapp.embedded import collecting_since
+        people = [{'id': f'p{n}', 'days': [{'d': '2026-11-20', 'sleep': 400}] if n < 2 else []} for n in range(6)]
+        for n in range(6):
+            people[n]['days'].append({'d': '2026-11-22', 'rhr': 60})
+        self.assertEqual(collecting_since(people), '2026-11-22')  # two people on the 20th are below k
+        self.assertIsNone(collecting_since(people[:4]))
+        self.assertIsNone(collecting_since([{'id': 'p1', 'days': [{'d': '2026-11-22', 'sleep_b': 400}]}] * 5))
+
+    def test_trend_lines_join_consecutive_days_only(self):
+        from sentra.webapp import charts
+        rows = [{'d': d, 'value': v, 'series': 'Fitbit'} for d, v in
+                (('2026-11-01', 60), ('2026-11-02', 61), ('2026-11-03', None), ('2026-11-04', 62))]
+        svg = str(charts.trend(rows, 'Resting heart rate', 'bpm', lines=True))
+        self.assertEqual(svg.count('class="trend"'), 1)  # 1-2 joined; nothing drawn across the missing 3rd
+        self.assertNotIn('class="trend"', str(charts.trend(rows, 'Resting heart rate', 'bpm')))
+        self.sign_in('team@example.test')
+        self.assertIn('class="trend"', self.home())
+
+    def test_board_starts_its_day_view_at_the_same_rule(self):
+        self.sign_in('team@example.test')
+        view = self.client.get('/p/wellness-board/view').text
+        self.assertRegex(view, r'<html lang="en" data-from="\d{4}-\d{2}-\d{2}">')
+        self.assertIn('the first day with 5 or more people', self.client.get('/p/wellness-board').text)
