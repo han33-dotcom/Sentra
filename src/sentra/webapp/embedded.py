@@ -51,6 +51,22 @@ def fit_frame(page):
     return page.replace('<style>', FRAME_STYLE + '<style>', 1)
 
 
+# The Wellness board sits in the navy app (#237), so it takes the app's colors. The board reads every color,
+# its charts included, from these variables; `:root:root:root` outranks its own light and dark themes. Only
+# colors change: the statuses keep their meaning (green, amber, red) and nothing else in the board moves.
+NAVY_BOARD = ('<style>:root:root:root{--bg:#0b1230;--surface:#131c45;--ink:#eef1ff;--muted:#9aa4c9;'
+              '--line:rgba(129,140,248,.22);--soft:rgba(129,140,248,.12);--none:#1c2448;'
+              '--good:#3fd69a;--warn:#f6b74c;--crit:#f77b7b;color-scheme:dark}'
+              'html,body{background:var(--bg)}</style>')
+
+
+def navy(page):
+    """Add NAVY_BOARD just after the board's own stylesheet, so it wins."""
+    if '</style>' not in page:
+        raise ValueError('embedded page must have a stylesheet')
+    return page.replace('</style>', '</style>' + NAVY_BOARD, 1)
+
+
 def with_nonce(page, nonce):
     """Mark the document's one inline script. Embedded data escapes every '<', so it cannot add another."""
     if page.count('<script>') != 1:
@@ -108,7 +124,7 @@ def document(slug, data, reader, access):
     """(html, policy) for `/p/<slug>/view`."""
     nonce = secrets.token_urlsafe(18)
     if slug == 'wellness-board':
-        page = render_board(board(data, reader, access)[0])
+        page = navy(render_board(board(data, reader, access)[0]))
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])
     return with_nonce(fit_frame(page), nonce), view_policy(nonce, slug)

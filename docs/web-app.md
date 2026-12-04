@@ -165,6 +165,13 @@ the report is rebuilt from the current access decision, so a withdrawal applies 
 people the user may see individually are offered or included. The Docker image installs `reportlab` and
 `pillow` for the PDF.
 
+## Navy Wellness board (SEN-237)
+
+Inside the navy app the Wellness board takes the app's colors: `embedded.NAVY_BOARD` is added after the
+board's own stylesheet and overrides its color variables, which the cards, day grid, charts and tables all
+read. Only colors change; the statuses keep their meaning. `board/board.html`, the Streamlit viewer and the
+Reviewer keep their own design.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.
