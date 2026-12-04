@@ -22,7 +22,7 @@ from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
 from . import dashboard, embedded, explorer, orgpages
-from .pages import BY_SLUG, HOME, PAGES
+from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
 
@@ -84,7 +84,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
 
     def shell(request, access, current, **values):
         viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
-        return {'pages': PAGES, 'page': current, 'viewer': viewer, 'csrf': request.session['csrf'],
+        return {'pages': PAGES, 'main_pages': MAIN, 'raw_pages': RAW, 'page': current, 'viewer': viewer,
+                'layout': 'navy.html' if current in MAIN else 'page.html', 'csrf': request.session['csrf'],
                 'explorer_slugs': explorer.VIEWS, 'nav_query': '', **values}
 
     def page(request, current):
@@ -99,15 +100,15 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return org_page(request, access, current)
         if current.slug in dashboard.SLUGS:
             return org_page(request, access, current, dashboard.PAGES, 'dashboard.html')
-        return templates.TemplateResponse(request, 'page.html', shell(request, access, current))
+        return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current))
 
     def explorer_refusal(request, access, current):
         """(None) for a team operator with a connection, else the response to send."""
         if not access.is_team:
-            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+            return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current,
                                               notice=explorer.TEAM_ONLY), status_code=403)
         if data is None:
-            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+            return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current,
                                               notice=NOT_CONNECTED), status_code=503)
         return None
 
@@ -174,7 +175,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     def embedded_page(request, access, current):
         """Wellness board or Reviewer: captions here, the page itself in a frame sized to its content."""
         if data is None:
-            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+            return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current,
                                               notice=NOT_CONNECTED), status_code=503)
         values, status = {}, 200
         try:
@@ -189,7 +190,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     def org_page(request, access, current, pages=orgpages.PAGES, template='org.html'):
         """Organization overview, Profiles or Trends (#218), or the dashboard (#232), for every signed-in role."""
         if data is None:
-            return templates.TemplateResponse(request, 'page.html', shell(request, access, current,
+            return templates.TemplateResponse(request, 'placeholder.html', shell(request, access, current,
                                               notice=NOT_CONNECTED), status_code=503)
         query = dict(request.query_params)
         values, status = {}, 200

@@ -24,4 +24,7 @@ PAGES = (
     Page('reports', 'Reports', 220),
 )
 BY_SLUG = {page.slug: page for page in PAGES}
+# The navy app's own pages (#234); every other page is under "Raw data", in the original layout.
+MAIN = tuple(BY_SLUG[slug] for slug in ('dashboard', 'wellness-board', 'follow-ups', 'reports'))
+RAW = tuple(page for page in PAGES if page not in MAIN)
 HOME = PAGES[0]  # the navy demo dashboard (#232); Streamlit opened on Daily activity
