@@ -1,0 +1,77 @@
+{% extends layout %}
+{% block page %}
+{% if notice %}<p class="info" role="status">{{ notice }}</p>
+{% else %}
+{% if intro %}<p class="nv-intro">{{ intro }}</p>{% endif %}
+{% if saved %}<p class="nv-ok" role="status">{{ saved }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if filters %}
+
+{% if recorder %}
+<section class="nv-card" aria-labelledby="record">
+  <h2 id="record">Record a follow-up</h2>
+  <form method="post" action="/p/follow-ups/record" class="nv-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>About
+      <select name="about">
+        <option value="group"{% if about == 'group' %} selected{% endif %}>Group (no individual)</option>
+        {% for code in subjects %}<option value="{{ code }}"{% if about == code %} selected{% endif %}>{{ code }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Assign to
+      <select name="assignee" required>
+        {% for person in people %}<option value="{{ person }}">{{ person }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="wide">Note
+      <textarea name="note" maxlength="{{ limit }}" rows="3" required></textarea>
+    </label>
+    <p class="caption wide">{{ guidance }}</p>
+    <button type="submit" class="button primary">Record follow-up</button>
+  </form>
+</section>
+{% elif role_note %}<p class="caption">{{ role_note }}</p>{% endif %}
+
+<nav class="nv-filter" aria-label="Show">
+  {% for key, label in filters.items() %}<a href="/p/follow-ups?show={{ key }}"{% if key == show %} aria-current="true" class="on"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+
+{% if not items %}<p class="info" role="status">No follow-ups to show.</p>{% endif %}
+{% for item in items %}
+<article class="nv-card nv-follow">
+  <h3>Follow-up {{ item.id }} · {{ item.about }} <span class="nv-pill status-{{ item.status }}">{{ item.status|title }}</span></h3>
+  {% if item.closed_reason %}<p class="caption">{{ item.closed_reason }}</p>{% endif %}
+  <p class="caption">Assigned to {{ item.assignee }} · updated {{ item.updated }}{% if item.org %} · {{ item.org }}{% endif %}</p>
+  <p class="nv-note">{{ item.note }}</p>
+  <details>
+    <summary>History</summary>
+    {% if item.partial %}<p class="caption">{{ item.partial }}</p>{% endif %}
+    <div class="nv-scroll"><table class="nv-table">
+      <thead><tr><th scope="col">Recorded</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Assigned to</th><th scope="col">Note</th></tr></thead>
+      <tbody>{% for e in item.events %}<tr><td>{{ e.at }}</td><td>{{ e.by }}</td><td>{{ e.status }}</td><td>{{ e.assignee }}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% if item.editable %}
+  <form method="post" action="/p/follow-ups/{{ item.id }}/update" class="nv-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Status
+      <select name="status">{% for s in statuses %}<option value="{{ s }}"{% if s == item.status %} selected{% endif %}>{{ s|title }}</option>{% endfor %}</select>
+    </label>
+    <label>Assign to
+      <select name="assignee" required>
+        {% if not item.assignee_active %}<option value="" selected disabled>Choose an active officer or reviewer</option>{% endif %}
+        {% for person in people %}<option value="{{ person }}"{% if person == item.assignee %} selected{% endif %}>{{ person }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="wide">Update note
+      <input type="text" name="note" maxlength="{{ limit }}" required>
+    </label>
+    {% if not item.assignee_active %}<p class="caption wide">The current assignee is no longer active here; choose who takes it over.</p>{% endif %}
+    <button type="submit" class="button">Save update</button>
+  </form>
+  {% endif %}
+</article>
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endblock %}
