@@ -131,6 +131,15 @@ medical advisor's consultation notes; the other pages stay reachable through **A
 
 Blood pressure and ECG/rhythm, which the advisor listed as priorities, are not collected and are not shown.
 
+## Navy app and Raw data (SEN-234)
+
+The navy layout (`templates/navy.html`) has one sidebar: **Dashboard**, **Wellness board**, **Follow-ups**
+and **Reports** (`pages.MAIN`), then a **Raw data** button. Raw data opens the other pages (`pages.RAW`:
+Daily activity, Sleep, Workouts, Data availability, Reviewer, Organization overview, Profiles, Trends) in
+the original layout (`templates/page.html`), whose sidebar lists only them and links back to the main
+dashboard. No page was removed and access per page is unchanged. Pages that are not built yet use
+`templates/placeholder.html` in their section's layout.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.

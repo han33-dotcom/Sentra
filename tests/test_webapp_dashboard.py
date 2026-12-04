@@ -48,9 +48,17 @@ class DashboardTests(EmbeddedTestCase):
         text = self.home()
         self.assertIn('<body class="navy">', text)
         self.assertIn('<h1>Wellness dashboard</h1>', text)
-        self.assertIn('href="/p/daily-activity">All pages</a>', text)
+        self.assertIn('<a class="nav-item raw" href="/p/daily-activity">Raw data</a>', text)
+        for slug in ('wellness-board', 'follow-ups', 'reports'):
+            self.assertIn(f'href="/p/{slug}"', text)
         self.assertIn('action="/logout"', text)
-        self.assertIn('href="/p/dashboard"', self.client.get('/p/trends').text)  # back from the other pages
+        self.assertIn('href="/p/dashboard">← Main dashboard</a>', self.client.get('/p/trends').text)
+
+    def test_wellness_board_opens_in_the_navy_layout(self):
+        self.sign_in('team@example.test')
+        text = self.client.get('/p/wellness-board').text
+        self.assertIn('<body class="navy">', text)
+        self.assertIn('<iframe class="embedded" src="/p/wellness-board/view"', text)
 
     def test_rows_are_only_people_this_user_may_see_individually(self):
         for email, allowed in {**CAN_SEE, 'team@example.test': set(EVERYONE) - {'p97'}}.items():

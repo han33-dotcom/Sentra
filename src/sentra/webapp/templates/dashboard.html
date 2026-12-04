@@ -1,20 +1,6 @@
-{% extends "base.html" %}
-{% block title %}Dashboard · Sentra{% endblock %}
-{% block body_class %} class="navy"{% endblock %}
-{% block body %}
-<header class="nv-top">
-  <div class="nv-brand"><span class="nv-mark">s</span><span>sentra<small>Wellness dashboard</small></span></div>
-  <span class="nv-viewer">{{ viewer }}</span>
-  <nav class="nv-links" aria-label="Pages">
-    <a href="/p/{{ pages[1].slug }}">All pages</a>
-    <form method="post" action="/logout">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit">Sign out</button>
-    </form>
-  </nav>
-</header>
-<main class="nv-main">
-  <h1>Wellness dashboard</h1>
+{% extends "navy.html" %}
+{% block heading %}Wellness dashboard{% endblock %}
+{% block page %}
   {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
   <p class="nv-intro">{{ intro }}</p>
 
@@ -70,5 +56,4 @@
 
   <p class="nv-foot">{{ footer }}</p>
   {% endif %}
-</main>
 {% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }} · Sentra{% endblock %}
+{% block body_class %} class="navy"{% endblock %}
+{% block body %}
+<div class="nv-layout">
+  <nav class="nv-side" aria-label="Sentra">
+    <div class="nv-brand"><span class="nv-mark">s</span><span>sentra<small>Wellness monitoring</small></span></div>
+    <p class="nv-viewer">{{ viewer }}</p>
+    {% for item in main_pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+    {% endfor %}
+    <a class="nav-item raw" href="/p/{{ raw_pages[0].slug }}">Raw data</a>
+    <form method="post" action="/logout" class="nv-signout">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Sign out</button>
+    </form>
+  </nav>
+  <main class="nv-main">
+    <h1>{% block heading %}{{ page.title }}{% endblock %}</h1>
+    {% block page %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

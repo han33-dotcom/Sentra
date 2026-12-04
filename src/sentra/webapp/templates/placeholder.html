@@ -1,0 +1,8 @@
+{% extends layout %}
+{% block page %}
+{% if notice %}<p class="info" role="status">{{ notice }}</p>{% else %}
+<section class="panel">
+  <h2>This page is moving from the old viewer</h2>
+  <p class="caption">It is being copied with the same data and access rules in task #{{ page.task }}. Until then, use the current viewer for this page.</p>
+</section>{% endif %}
+{% endblock %}

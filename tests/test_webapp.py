@@ -14,6 +14,9 @@ CONSENTS = [{'participant_id': 'p91', 'org_id': 'org-a', 'sharing': 'individual'
              'withdrawn': False, 'membership_open': True}]
 PAGES = ('Dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Wellness board', 'Reviewer',
          'Organization overview', 'Profiles', 'Trends', 'Follow-ups', 'Reports')
+MAIN_NAV = ('Dashboard', 'Wellness board', 'Follow-ups', 'Reports', 'Raw data')  # the navy app (#234)
+RAW_NAV = ('← Main dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Reviewer',
+           'Organization overview', 'Profiles', 'Trends')
 
 
 def claims(address, **changes):
@@ -102,7 +105,8 @@ class RoleTests(WebAppTestCase):
     def test_team_operator_gets_every_page_without_an_organization_read(self):
         self.assertEqual(self.sign_in('Team@Example.test').status_code, 303)
         page = self.client.get('/')
-        self.assertEqual(self.nav(page.text), PAGES)
+        self.assertEqual(self.nav(page.text), MAIN_NAV)
+        self.assertEqual(self.nav(self.client.get('/p/sleep').text), RAW_NAV)
         self.assertIn('Team view', page.text)
         self.rows.assert_not_called()
 
@@ -112,7 +116,8 @@ class RoleTests(WebAppTestCase):
                 self.sign_in(email)
                 page = self.client.get('/p/follow-ups')
                 self.assertEqual(page.status_code, 200)
-                self.assertEqual(self.nav(page.text), PAGES)
+                self.assertEqual(self.nav(page.text), MAIN_NAV)
+                self.assertEqual(self.nav(self.client.get('/p/workouts').text), RAW_NAV)
                 self.assertIn(label, page.text)
                 self.rows.assert_called_with(email)
 
@@ -125,6 +130,8 @@ class RoleTests(WebAppTestCase):
                 # The explorer (#216), board/reviewer (#217) and organization (#218) pages need the data connection.
                 self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218, 232) else 200)
                 self.assertIn(f'<h1>{page.title}</h1>', response.text)
+                self.assertEqual('<body class="navy">' in response.text, page.slug in
+                                 ('dashboard', 'wellness-board', 'follow-ups', 'reports'))
                 self.assertIn('aria-current="page"', response.text)
 
     def test_unknown_account_is_refused_and_signed_out(self):

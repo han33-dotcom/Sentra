@@ -2,10 +2,11 @@
 {% block title %}{{ page.title }} · Sentra{% endblock %}
 {% block body %}
 <div class="layout">
-  <nav class="sidebar" aria-label="Explore">
-    <div class="brand"><span class="mark">s</span><span><span class="wordmark">sentra</span><span class="eyebrow">Wearable explorer</span></span></div>
+  <nav class="sidebar" aria-label="Raw data">
+    <div class="brand"><span class="mark">s</span><span><span class="wordmark">sentra</span><span class="eyebrow">Raw data</span></span></div>
     <p class="viewer">{{ viewer }}</p>
-    {% for item in pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}{% if item.slug in explorer_slugs %}{{ nav_query }}{% endif %}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+    <a class="nav-item back" href="/p/dashboard">← Main dashboard</a>
+    {% for item in raw_pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}{% if item.slug in explorer_slugs %}{{ nav_query }}{% endif %}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
     {% endfor %}
     <form method="post" action="/logout" class="signout">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -13,15 +14,9 @@
     </form>
   </nav>
   <main class="content">
-    <p class="eyebrow">Private workspace</p>
+    <p class="eyebrow">Raw data</p>
     <h1>{{ page.title }}</h1>
-    {% block page %}
-    {% if notice %}<p class="info" role="status">{{ notice }}</p>{% else %}
-    <section class="panel">
-      <h2>This page is moving from the old viewer</h2>
-      <p class="caption">It is being copied with the same data and access rules in task #{{ page.task }}. Until then, use the current viewer for this page.</p>
-    </section>{% endif %}
-    {% endblock %}
+    {% block page %}{% endblock %}
   </main>
 </div>
 {% endblock %}
