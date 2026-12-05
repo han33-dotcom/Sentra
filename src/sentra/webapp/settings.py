@@ -19,6 +19,7 @@ class WebSettings:
     team_emails: tuple  # team operators: full operator access, no organization read
     commit: str = 'unknown'
     viewer_config: str | None = None  # path to the hosted viewer's secrets TOML; its [viewer] table is used
+    passwords_file: str | None = None  # #250: email + password sign-in; hashes only, kept outside the image
 
     @property
     def secure(self):
@@ -53,6 +54,7 @@ def load_settings(environ=None):
         team = emails([e.strip() for e in env['SENTRA_WEB_TEAM_EMAILS'].split(',') if e.strip()])
         return WebSettings(origin(env['SENTRA_WEB_ORIGIN']), secret, client_id, client_secret, tuple(team),
                            env.get('SENTRA_WEB_COMMIT', '').strip()[:40] or 'unknown',
-                           env.get('SENTRA_WEB_VIEWER_CONFIG', '').strip() or None)
+                           env.get('SENTRA_WEB_VIEWER_CONFIG', '').strip() or None,
+                           env.get('SENTRA_WEB_PASSWORDS_FILE', '').strip() or None)
     except Exception:
         raise SentraError(INVALID) from None

@@ -196,6 +196,34 @@ reads the start from `data-from` on its `<html>` element; without it (Streamlit)
 still count every day. Group trend points on consecutive days are joined by lines; a missing day breaks the
 line. No reading is dropped, filled in or changed.
 
+## Email and password sign-in (SEN-250)
+
+Registered emails can sign in with a password as well as with Google. The password only proves who is signing
+in; access is then resolved exactly as after Google sign-in, so an email that is not on the team list or an
+active organization account is refused even with a correct password.
+
+Safeguards:
+- Passwords are set only by the team on the instance; there is no self sign-up or reset link.
+- Only salted scrypt hashes are stored, in `/etc/sentra-web/passwords/passwords.json` (folder 700, file 600,
+  owned by the container user), mounted read-only. Nothing is in the repository, the image or the database.
+- Five failed attempts in 15 minutes lock that email and that client address for 15 minutes.
+- The error message is the same for an unknown email, a wrong password and a refused account, and unknown
+  emails take as long to check as known ones.
+- The form carries a session token and must come from the Sentra address; sessions end after 8 hours as before.
+
+Setting passwords (in the Lightsail browser terminal):
+
+```text
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py set someone@example.org          # prints a new password once
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py set someone@example.org --type   # type your own (12+ characters)
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py remove someone@example.org
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py list
+```
+
+Send a printed password to the person privately (not in a shared channel). Changes apply at the next
+attempt, without a restart. Removing someone's access still means removing them from the team list or their
+organization account; removing the password only turns off this way in.
+
 ## Settings
 
 All settings are environment variables; nothing secret is committed. See `.env.example`.
@@ -208,6 +236,7 @@ All settings are environment variables; nothing secret is committed. See `.env.e
 | `SENTRA_WEB_TEAM_EMAILS` | Comma-separated team operator emails (up to 20), the same list as the Streamlit `allowed_emails`. |
 | `SENTRA_WEB_COMMIT` | Optional deployed commit, shown by `/health`. |
 | `SENTRA_WEB_VIEWER_CONFIG` | Path inside the container to the viewer secrets TOML. Docker Compose mounts `SENTRA_WEB_VIEWER_CONFIG_FILE` there read-only. |
+| `SENTRA_WEB_PASSWORDS_FILE` | Optional path inside the container to the hashed-password file for email sign-in (#250). Unset: only Google sign-in is offered. |
 
 ## Run locally
 
