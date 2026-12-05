@@ -6,13 +6,14 @@ The reviewer redesign overview (#169, walkthrough 1) reduced to the medical advi
   processed readings stays empty and nothing is filled in;
 - group trends per device (Fitbit and WHOOP are never pooled) for sleep, resting heart rate, heart rate
   during sleep and blood oxygen, with the group's usual level; a device-day below k contributors is left out;
-- "Worth a look": the board's own provisional signals in the last seven days, with the response path.
+- "Recent signals" first: the board's own provisional signals on the latest two measurement days, with the
+  response path; older signals in the window stay in a collapsed archive at the end of the page.
 
 Everything comes from the published board and the same access decisions as the other pages
 (`embedded.organization`): group figures from group contributors, rows only for people this user may see
 individually. Board values pass through unchanged; the page computes no new rule. Wellness wording only.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 from statistics import median
 
 from ..access import K_ANONYMITY, publishable
@@ -29,7 +30,7 @@ SLUGS = ('dashboard',)
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 DAYS = 30  # coverage and trend window, ending on the latest measurement day
 MIN_DAYS = 14  # #241: the window starts when the group was collecting, but never shows fewer days
-RECENT = 7  # "Worth a look" window
+RECENT = 2  # "Recent signals": the latest measurement day and the one before it
 STALE_DAYS = 2  # older than this, the strip says no new data has arrived
 PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
 DEVICE_COLORS = {'Fitbit': '#4fa8ff', 'WHOOP': '#9d8cff'}
@@ -149,15 +150,20 @@ def trends(people, days):
     return cards
 
 
-def worth_a_look(shown, days, assessment_version):
-    """The board's own signals in the last RECENT days for visible people; newest first."""
+def signals(shown, days, assessment_version, latest):
+    """The board's own signals in the window for visible people, newest first, split into (recent, archive).
+
+    Recent means the latest RECENT measurement days (counted from the latest day with data, so a board that runs
+    a day behind still shows its newest signals); everything older in the window is the archive."""
     if assessment_version != ASSESSMENT_VERSION:
-        return [], 'Signals are not shown for a board published under older rules.'
-    recent = set(days[-RECENT:])
+        return [], [], 'Signals are not shown for a board published under older rules.'
+    end = latest or date.fromisoformat(days[-1])
+    recent = {(end - timedelta(days=offset)).isoformat() for offset in range(RECENT)}
+    window_days = set(days) | recent
     items = []
     for person in shown:
         for day in valid_days(person):
-            if day['d'] not in recent:
+            if day['d'] not in window_days:
                 continue
             for flag in day.get('f') or ():
                 if flag not in SIGNALS:
@@ -169,7 +175,7 @@ def worth_a_look(shown, days, assessment_version):
                               'usual': reading(day.get(usual_key or f'{value_key}_b'), unit),
                               'level': 'red' if day.get('lvl') == 'red' else 'amber'})
     items.sort(key=lambda i: (i['d'], i['id']), reverse=True)
-    return items, None
+    return [i for i in items if i['d'] in recent], [i for i in items if i['d'] not in recent], None
 
 
 def dashboard(data, reader, access, query, refresh=False):
@@ -183,13 +189,13 @@ def dashboard(data, reader, access, query, refresh=False):
     if since and since > days[0]:
         days = days[min(days.index(since), DAYS - MIN_DAYS):]
     shown = sorted((p for p in people if access.can_view_individual(p.get('id'))), key=lambda p: p['id'])
-    look, look_note = worth_a_look(shown, days, group.get('assessment_version'))
+    look, archive, look_note = signals(shown, days, group.get('assessment_version'), latest)
     return {'intro': INTRO, 'k': K_ANONYMITY, 'tiles': tiles, 'stale': stale, 'days': days,
             'labels': {d: label(d) for d in days[::-7]}, 'first': label(days[0]), 'last': label(days[-1]),
             'trimmed': since is not None and len(days) < DAYS,
             'coverage': coverage(shown, days),
             'nobody': None if shown else NOBODY, 'trends': trends(people, days),
-            'look': look, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER}
+            'look': look, 'archive': archive, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER}
 
 
 PAGES = {'dashboard': dashboard}

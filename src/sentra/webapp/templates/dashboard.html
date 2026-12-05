@@ -1,6 +1,16 @@
 {% extends "navy.html" %}
 {% block heading %}Wellness dashboard{% endblock %}
 {% block page %}
+{% macro signal_list(items) %}<ul class="nv-look">
+      {% for item in items %}<li>
+        <span class="nv-code">{{ item.id }}</span>
+        <span class="nv-date">{{ item.day }}</span>
+        <span class="nv-what">{{ item.what }}</span>
+        <span class="nv-val">{{ item.value }} <span>usual {{ item.usual }}</span></span>
+        <span class="nv-pill {{ item.level }}">Provisional</span>
+        <a class="nv-act" href="/p/follow-ups?about={{ item.id }}#record">Follow up</a>
+      </li>{% endfor %}
+    </ul>{% endmacro %}
   {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
   <p class="nv-intro">{{ intro }}</p>
 
@@ -9,6 +19,15 @@
     {% endfor %}
   </section>
   {% if stale %}<p class="nv-alert" role="status">{{ stale }}</p>{% endif %}
+
+  <section class="nv-card" aria-labelledby="look">
+    <div class="nv-head"><h2 id="look">Recent signals</h2><span>Latest 2 days with data · compared with each person's usual</span></div>
+    {% if look_note %}<p class="nv-muted">{{ look_note }}</p>
+    {% elif nobody %}<p class="nv-muted">{{ nobody }}</p>
+    {% elif look %}{{ signal_list(look) }}
+    {% else %}<p class="nv-muted">Nothing stood out in the latest 2 days with data.</p>{% endif %}
+    <p class="nv-response">{{ response }}</p>
+  </section>
 
   <section class="nv-card" aria-labelledby="collected">
     <div class="nv-head"><h2 id="collected">Data collected</h2><span>{{ first }} to {{ last }}{% if trimmed %}, from the first day with {{ k }} or more people (earlier days are in Raw data){% endif %} · a filled square is a day with processed readings</span></div>
@@ -37,23 +56,11 @@
     </div>
   </section>
 
-  <section class="nv-card" aria-labelledby="look">
-    <div class="nv-head"><h2 id="look">Worth a look</h2><span>Last 7 days · compared with each person's usual</span></div>
-    {% if look_note %}<p class="nv-muted">{{ look_note }}</p>
-    {% elif nobody %}<p class="nv-muted">{{ nobody }}</p>
-    {% elif look %}<ul class="nv-look">
-      {% for item in look %}<li>
-        <span class="nv-code">{{ item.id }}</span>
-        <span class="nv-date">{{ item.day }}</span>
-        <span class="nv-what">{{ item.what }}</span>
-        <span class="nv-val">{{ item.value }} <span>usual {{ item.usual }}</span></span>
-        <span class="nv-pill {{ item.level }}">Provisional</span>
-        <a class="nv-act" href="/p/follow-ups?about={{ item.id }}#record">Follow up</a>
-      </li>{% endfor %}
-    </ul>
-    {% else %}<p class="nv-muted">Nothing stood out in the last 7 days.</p>{% endif %}
-    <p class="nv-response">{{ response }}</p>
-  </section>
+
+  {% if archive %}<details class="nv-card nv-archive">
+    <summary>Earlier signals ({{ archive|length }}) · {{ first }} to before the latest 2 days</summary>
+    {{ signal_list(archive) }}
+  </details>{% endif %}
 
   <p class="nv-foot">{{ footer }}</p>
   {% endif %}

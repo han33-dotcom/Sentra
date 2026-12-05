@@ -4,7 +4,7 @@ The reader hands every synthetic participant to every call, as if database scopi
 itself must keep each user to the people they may see individually and to group figures with k contributors.
 """
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from sentra.processing.pipeline import ASSESSMENT_VERSION
@@ -111,6 +111,29 @@ class DashboardTests(EmbeddedTestCase):
         self.assertIn('4 h 50 min <span>usual 6 h 50 min</span>', text)
         self.assertIn('Provisional', text)
         self.assertIn(dashboard.RESPONSE, text)
+
+    def test_recent_signals_come_first_and_older_ones_sit_in_the_archive(self):
+        value = rich_board()
+        p91 = value['people'][0]
+        latest = p91['days'][-1]['d']
+        older = (date.fromisoformat(latest) - timedelta(days=4)).isoformat()
+        p91['days'] = [d for d in p91['days'] if d['d'] != older]
+        p91['days'].insert(-1, {'d': older, 'lvl': 'amber', 'rhr': 70, 'rhr_b': 58, 'f': ['rhr_up']})
+        p91['days'].sort(key=lambda d: d['d'])
+        with patch.object(EveryoneReader, '_published_board', side_effect=lambda: value):
+            self.sign_in('officer@a.test')
+            text = self.home()
+        recent_at, collected_at = text.index('>Recent signals</h2>'), text.index('>Data collected</h2>')
+        archive_at = text.index('Earlier signals (1)')
+        self.assertLess(recent_at, collected_at)
+        self.assertLess(text.index('>Group trends</h2>'), archive_at)
+        self.assertLess(recent_at, text.index('Slept less than 6 hours'), collected_at)
+        self.assertGreater(text.index('Resting heart rate above'), archive_at)
+        self.assertNotIn('Worth a look', text)
+
+    def test_no_archive_without_older_signals(self):
+        self.sign_in('officer@a.test')
+        self.assertNotIn('Earlier signals', self.home())
 
     def test_signals_from_older_rules_are_not_shown(self):
         old = rich_board()

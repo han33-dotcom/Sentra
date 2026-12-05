@@ -124,10 +124,13 @@ medical advisor's consultation notes; the other pages stay reachable through **A
   daily medians per device (Fitbit and WHOOP are never pooled), with the median of contributors' own usual
   level as grey ticks. A device-day with fewer than k contributors is left out, and a device that never
   reaches k is not drawn. The value axis fits the data instead of starting at zero.
-- **Worth a look:** the board's own signals (`f`) in the last 7 days for individually visible people, with
-  the reading and usual value, marked provisional, followed by the response path (recheck and talk, sleep and
-  lifestyle feedback, suggest a physician review). Signals from a board under older rules are not shown. The
-  page computes no new rule and changes no threshold.
+- **Recent signals** (shown first, right under the status strip): the board's own signals (`f`) on the
+  latest two days with data (the latest measurement day and the day before, so a board running a day behind
+  still shows its newest signals) for individually visible people, with the reading and usual value, marked
+  provisional, followed by the response path (recheck and talk, sleep and lifestyle feedback, suggest a
+  physician review). Older signals in the page window stay in a collapsed "Earlier signals" archive at the
+  end of the page. Signals from a board under older rules are not shown. The page computes no new rule and
+  changes no threshold.
 
 Blood pressure and ECG/rhythm, which the advisor listed as priorities, are not collected and are not shown.
 
@@ -150,7 +153,7 @@ ongoing, Resolved, All) is its own read. Writes post to `/p/follow-ups/record` a
 `/p/follow-ups/<id>/update`: the session token is checked, access is resolved again, and the write goes
 through the follow-up role (`FollowUpWriter`, migration 010), which re-checks every rule. The role's user and
 password come from the `[followups]` table of the same viewer settings file; without it the page says
-recording is not configured. Notes are plain text. Each "Worth a look" line on the dashboard links to
+recording is not configured. Notes are plain text. Each signal line on the dashboard links to
 Follow-ups with that person preselected.
 
 ## Reports (SEN-220)
