@@ -94,8 +94,10 @@ class DashboardTests(EmbeddedTestCase):
         self.assertIn("Group&#39;s usual level", text)
         EveryoneReader.consents = consents({'p95': ('org-a', 'group_only', True)})  # one withdrawal: four left
         text = self.home()
-        self.assertEqual(text.count('<svg class="chart"'), 0)
-        self.assertEqual(text.count('Not shown yet. A group figure needs 5 or more people'), len(dashboard.MEASURES))
+        # only heart rate during sleep (minimum 4) is still drawn; the other charts need 5
+        self.assertEqual(text.count('<svg class="chart"'), 1)
+        self.assertIn('aria-label="Group heart rate during sleep by day, per device"', text)
+        self.assertEqual(text.count('Not shown yet. A group figure needs 5 or more people'), len(dashboard.MEASURES) - 1)
 
     def test_sleep_is_drawn_in_hours(self):
         self.sign_in('team@example.test')
@@ -233,3 +235,28 @@ class DashboardTests(EmbeddedTestCase):
         labels = lambda svg: len(re.findall(r'text-anchor="middle">11-\d\d</text>', str(svg)))
         self.assertEqual(labels(charts.trend(rows, 'Resting heart rate', 'bpm')), 10)
         self.assertLess(labels(charts.trend(rows, 'Resting heart rate', 'bpm', label_gap=80)), 10)
+
+
+class ChartMinimumTests(DashboardTests.__mro__[1]):
+    """Heart rate during sleep needs 4 contributors per device and day; every other chart keeps k."""
+
+    @staticmethod
+    def people(count):
+        day = today().isoformat()
+        return [{'id': f'p9{i}', 'device': 'Fitbit',
+                 'days': [{'d': day, 'lvl': 'green', 'sleep': 420, 'sleep_b': 410, 'sleep_hr': 58 + i, 'sleep_hr_b': 57}]}
+                for i in range(count)]
+
+    def chart(self, count, key):
+        measure = next(m for m in dashboard.MEASURES if m[0] == key)
+        return dashboard.card(self.people(count), measure, [today().isoformat()])
+
+    def test_four_people_draw_heart_rate_during_sleep_but_not_sleep(self):
+        self.assertEqual(dashboard.MINIMUM, {'sleep_hr': 4})
+        self.assertIsNotNone(self.chart(4, 'sleep_hr')['chart'])
+        self.assertEqual(self.chart(4, 'sleep_hr')['k'], 4)
+        self.assertIsNone(self.chart(4, 'sleep')['chart'])
+        self.assertIsNotNone(self.chart(5, 'sleep')['chart'])
+
+    def test_three_people_draw_nothing(self):
+        self.assertIsNone(self.chart(3, 'sleep_hr')['chart'])

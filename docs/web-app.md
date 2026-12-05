@@ -124,6 +124,10 @@ medical advisor's consultation notes; the other pages stay reachable through **A
   daily medians per device (Fitbit and WHOOP are never pooled), with the median of contributors' own usual
   level as grey ticks. A device-day with fewer than k contributors is left out, and a device that never
   reaches k is not drawn. The value axis fits the data instead of starting at zero.
+  Heart rate during sleep is the one exception: it needs 4 contributors per device and day instead of k
+  (team decision, 2026-12-06). It comes only from Fitbit minute heart rate, which 4 of the 5 Fitbit
+  participants provide (one account has returned no minute heart rate since 9 Oct), and WHOOP does not
+  provide it. The card and the footer say so; every other group figure keeps k.
   Each card has an **Expand** link (`/p/dashboard?expand=<measure>&days=14`) that draws the same group
   chart large over the last 14 or 30 days ending on the dashboard's last day, with the same k rule; any
   other period falls back to 14 days.
