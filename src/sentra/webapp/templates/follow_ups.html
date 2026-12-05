@@ -5,6 +5,15 @@
 {% if intro %}<p class="nv-intro">{{ intro }}</p>{% endif %}
 {% if saved %}<p class="nv-ok" role="status">{{ saved }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if stages %}
+<section class="nv-card" aria-labelledby="stages">
+  <div class="nv-head"><h2 id="stages">Follow-up stages</h2><span>How the team could respond after a signal · wellness support, not medical care</span></div>
+  <ol class="nv-stages">
+    {% for title, text in stages %}<li><span class="nv-step">{{ loop.index }}</span><strong>{{ title }}</strong><p>{{ text }}</p></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
 {% if filters %}
 
 {% if recorder %}

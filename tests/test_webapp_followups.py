@@ -107,6 +107,17 @@ class FollowUpTests(EmbeddedTestCase):
         self.assertIn('**note 1** &lt;b&gt;x&lt;/b&gt;', text)  # never rendered as markup
         self.assertIn('<body class="navy">', text)
 
+    def test_follow_up_stages_board_lists_the_five_stages_in_order(self):
+        from sentra.webapp.followups import STAGES
+        self.sign_in('officer@a.test')
+        text = self.page()
+        titles = [title for title, _ in STAGES]
+        self.assertEqual(titles, ['Signal flagged', 'Recheck readings', 'Talk with the person',
+                                  'Suggest physician review', 'Resolved'])
+        positions = [text.index(f'<strong>{title}</strong>') for title in titles]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('lifestyle feedback</strong>', text)
+
     def test_officer_records_a_follow_up(self):
         self.sign_in('officer@a.test')
         response = self.post('/p/follow-ups/record', about='p91', assignee='reviewer@a.test',

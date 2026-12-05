@@ -189,3 +189,9 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-periods { display: flex; gap: 8px; margin: 4px 0 12px; }
 .nv-periods a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line2); color: inherit; text-decoration: none; font-size: 13px; }
 .nv-periods a.active { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--bg, #0b1530); }
+.nv-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.nv-stages li { position: relative; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line2); min-height: 120px; }
+.nv-stages li:last-child { border-color: rgba(63,214,154,.45); }
+.nv-stages strong { display: block; margin: 6px 0 4px; font-size: 14px; }
+.nv-stages p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.nv-step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
