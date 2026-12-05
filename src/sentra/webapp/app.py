@@ -6,6 +6,7 @@ access with `sentra.access.resolve`: team operators from SENTRA_WEB_TEAM_EMAILS,
 Data pages arrive task by task (#216-#220); until then each page shows its heading only. The team data
 explorer (#216) is in `explorer.py`; the Wellness board and Reviewer (#217) are in `embedded.py`;
 Organization overview, Profiles and Trends (#218) in `orgpages.py`; the main dashboard (#232) in `dashboard.py`.
+Registered emails can also sign in with a password (#250, `passwords.py`); access is resolved the same way.
 `app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
 from pathlib import Path
@@ -16,12 +17,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import dashboard, embedded, explorer, followups, orgpages, reportpage
+from . import dashboard, embedded, explorer, followups, orgpages, passwords, reportpage
 from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -30,6 +32,8 @@ HERE = Path(__file__).resolve().parent
 SESSION_SECONDS = 8 * 3600  # one working shift; the signed cookie is refused after this
 MAX_FORM_BYTES = 8192
 UNAVAILABLE = 'The viewer is temporarily unavailable. Please try again later.'
+WRONG = 'That email and password did not match an authorized account.'
+LOCKED = 'Too many attempts. Please wait 15 minutes, or sign in with Google.'
 NOT_CONNECTED = 'Organization sign-in is not connected yet. Ask the operator to finish the viewer database connection.'
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self' https://accounts.google.com; "
@@ -60,6 +64,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     templates.env.globals['version'] = settings.commit  # a deploy changes style/script addresses, so no stale cache
     app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data = data
+    throttle = passwords.Throttle()
 
     def message(request, text, status, title='Sentra'):
         return templates.TemplateResponse(request, 'message.html', {'title': title, 'message': text},
@@ -291,11 +296,46 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     def health():
         return {'status': 'ok', 'commit': settings.commit}
 
+    def signin(request, error=None, status=200, email=''):
+        token = request.session.get('login_csrf') or secrets.token_urlsafe(32)
+        request.session['login_csrf'] = token
+        return templates.TemplateResponse(request, 'signin.html', {
+            'passwords': bool(settings.passwords_file), 'csrf': token, 'error': error, 'email': email},
+            status_code=status)
+
     @app.get('/', response_class=HTMLResponse)
     def home(request: Request):
         if not request.session.get('email'):
-            return templates.TemplateResponse(request, 'signin.html', {})
+            return signin(request)
         return page(request, HOME)
+
+    @app.post('/login/password')
+    async def password_login(request: Request):
+        """#250: email + password. The password proves identity only; access is resolved as after Google."""
+        if not settings.passwords_file:
+            return message(request, 'Password sign-in is not enabled.', 404)
+        form = parse_qs((await request.body()).decode('utf-8', 'replace'))
+        field = lambda name: (form.get(name) or [''])[0]  # noqa: E731
+        expected = request.session.get('login_csrf', '')
+        if not expected or not secrets.compare_digest(field('csrf'), expected):
+            request.session.clear()
+            return signin(request, 'Please sign in from the Sentra page.', 403)
+        typed = field('email')[:254]
+        email_key = 'email:' + (passwords.normal(typed) or typed.strip().lower())
+        address_key = 'address:' + (request.client.host if request.client else 'unknown')
+        if throttle.locked(email_key, address_key):
+            return signin(request, LOCKED, 429, typed)
+        email = await run_in_threadpool(passwords.check, settings.passwords_file, typed, field('password'))
+        if email is not None:
+            request.session.clear()
+            request.session.update(email=email, csrf=secrets.token_urlsafe(32))
+            access, refused = decide(request)
+            if not refused:
+                throttle.clear(email_key)
+                return RedirectResponse('/', status_code=303)
+        throttle.failed(email_key, address_key)
+        request.session.clear()
+        return signin(request, WRONG, 401, typed)
 
     @app.get('/p/{slug}', response_class=HTMLResponse)
     def private_page(request: Request, slug: str):
