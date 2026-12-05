@@ -113,6 +113,7 @@ class DashboardTests(EmbeddedTestCase):
         self.assertIn('4 h 50 min <span>usual 6 h 50 min</span>', text)
         self.assertIn('Provisional', text)
         self.assertIn(dashboard.RESPONSE, text)
+        self.assertNotIn('lifestyle', text)
 
     def test_recent_signals_come_first_and_older_ones_sit_in_the_archive(self):
         value = rich_board()
