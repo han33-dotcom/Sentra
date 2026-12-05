@@ -15,9 +15,9 @@
   <p><a class="nv-back" href="/p/dashboard#trends">← Back to the dashboard</a></p>
   <section class="nv-card nv-expanded" aria-labelledby="expanded">
     <div class="nv-head"><h2 id="expanded">{{ expanded.title }} <span>({{ expanded.unit }})</span></h2>
-      <span>{{ expanded.first }} to {{ expanded.last }} · median per device and day · grey ticks: the group's usual level</span></div>
+      <span>{{ expanded.first }} to {{ expanded.last }} · median per device and day{% if expanded.k != k %} · {{ expanded.k }} or more people per day for this chart{% endif %} · grey ticks: the group's usual level</span></div>
     <nav class="nv-periods" aria-label="Period">{% for n in expanded.periods %}<a href="/p/dashboard?expand={{ expanded.key }}&amp;days={{ n }}"{% if n == expanded.period %} class="active" aria-current="true"{% endif %}>{{ n }} days</a>{% endfor %}</nav>
-    {% if expanded.chart %}{{ expanded.chart }}{% else %}<p class="nv-muted">Not shown for this period. A group figure needs {{ k }} or more people on the same device with this reading on the same day, and that has not happened in these days.</p>{% endif %}
+    {% if expanded.chart %}{{ expanded.chart }}{% else %}<p class="nv-muted">Not shown for this period. A group figure needs {{ expanded.k }} or more people on the same device with this reading on the same day, and that has not happened in these days.</p>{% endif %}
   </section>
   <p class="nv-foot">{{ footer }}</p>
   {% else %}
@@ -56,11 +56,11 @@
   </section>
 
   <section aria-labelledby="trends">
-    <div class="nv-head"><h2 id="trends">Group trends</h2><span>Median per device and day · a day appears when {{ k }} or more people on that device have the reading · grey ticks: the group's usual level · Fitbit and WHOOP are kept separate</span></div>
+    <div class="nv-head"><h2 id="trends">Group trends</h2><span>Median per device and day · a day appears when {{ k }} or more people on that device have the reading (4 for heart rate during sleep) · grey ticks: the group's usual level · Fitbit and WHOOP are kept separate</span></div>
     <div class="nv-charts">
       {% for card in trends %}<article class="nv-card">
-        <div class="nv-card-head"><h3>{{ card.title }} <span>({{ card.unit }})</span></h3><a class="nv-expand" href="/p/dashboard?expand={{ card.key }}&amp;days=14" aria-label="Expand {{ card.title|lower }}">Expand</a></div>
-        {% if card.chart %}{{ card.chart }}{% else %}<p class="nv-muted">Not shown yet. A group figure needs {{ k }} or more people on the same device with this reading on the same day, and that has not happened yet.</p>{% endif %}
+        <div class="nv-card-head"><h3>{{ card.title }} <span>({{ card.unit }})</span></h3>{% if card.k != k %}<span class="nv-minimum">{{ card.k }}+ people per day</span>{% endif %}<a class="nv-expand" href="/p/dashboard?expand={{ card.key }}&amp;days=14" aria-label="Expand {{ card.title|lower }}">Expand</a></div>
+        {% if card.chart %}{{ card.chart }}{% else %}<p class="nv-muted">Not shown yet. A group figure needs {{ card.k }} or more people on the same device with this reading on the same day, and that has not happened yet.</p>{% endif %}
       </article>{% endfor %}
     </div>
   </section>

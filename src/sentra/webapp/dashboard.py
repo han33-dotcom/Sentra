@@ -37,6 +37,10 @@ PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
 DEVICE_COLORS = {'Fitbit': '#4fa8ff', 'WHOOP': '#9d8cff'}
 READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
 # board key, title, unit, usual-level key, scale from the board unit, decimals
+# Per-chart minimum contributors where it differs from K_ANONYMITY. Heart rate during sleep comes only from
+# Fitbit minute heart rate, which 4 of the 5 Fitbit participants provide; the team chose 4 for this one chart
+# (2026-12-06). Every other group figure keeps K_ANONYMITY.
+MINIMUM = {'sleep_hr': 4}
 MEASURES = (
     ('sleep', 'Sleep', 'h', 'sleep_b', 1 / 60, 1),
     ('rhr', 'Resting heart rate', 'bpm', 'rhr_b', 1, 0),
@@ -48,7 +52,7 @@ INTRO = ("Wellness information from participants' own wearables, compared with e
 RESPONSE = ('What to do: recheck the readings and talk with the person; share sleep and lifestyle feedback; if a '
             'change persists or the person feels unwell, suggest a review with a physician.')
 FOOTER = ('Missing or unusable readings are shown as missing, never filled in. Group figures need at least '
-          f'{K_ANONYMITY} contributors per device and day. Signals use provisional rules pending medical sign-off.')
+          f'{K_ANONYMITY} contributors per device and day ({MINIMUM["sleep_hr"]} for heart rate during sleep). Signals use provisional rules pending medical sign-off.')
 NOBODY = 'No participant has shared individual details with you, so only group figures are shown.'
 
 
@@ -110,7 +114,7 @@ def coverage(shown, days):
     return rows
 
 
-def group_series(people, key, usual_key, scale, decimals, days):
+def group_series(people, key, usual_key, scale, decimals, days, k=K_ANONYMITY):
     """Per device and day: the median reading and the median usual level, each only with k contributors."""
     by_device = {}
     for person in people:
@@ -129,8 +133,8 @@ def group_series(people, key, usual_key, scale, decimals, days):
         series = []
         for d in days:
             values, usual = by_device[device][d]
-            value = round(median(values) * scale, decimals) if publishable(len(values)) else None
-            base = round(median(usual) * scale, decimals) if value is not None and publishable(len(usual)) else None
+            value = round(median(values) * scale, decimals) if publishable(len(values), k) else None
+            base = round(median(usual) * scale, decimals) if value is not None and publishable(len(usual), k) else None
             series.append({'d': d, 'value': value, 'baseline': base, 'series': device})
         if any(r['value'] is not None for r in series):  # a device never at k is not listed at all
             rows += series
@@ -140,8 +144,9 @@ def group_series(people, key, usual_key, scale, decimals, days):
 
 def card(people, measure, days, height=170, label_gap=80):
     key, title, unit, usual_key, scale, decimals = measure
-    rows, hidden = group_series(people, key, usual_key, scale, decimals, days)
-    value = {'key': key, 'title': title, 'unit': unit, 'chart': None, 'devices': sorted(hidden)}
+    k = MINIMUM.get(key, K_ANONYMITY)
+    rows, hidden = group_series(people, key, usual_key, scale, decimals, days, k)
+    value = {'key': key, 'title': title, 'unit': unit, 'chart': None, 'devices': sorted(hidden), 'k': k}
     if rows:
         value['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=height,
                                       colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
