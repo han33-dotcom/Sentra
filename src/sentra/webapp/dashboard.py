@@ -32,7 +32,6 @@ DAYS = 30  # coverage and trend window, ending on the latest measurement day
 MIN_DAYS = 14  # #241: the window starts when the group was collecting, but never shows fewer days
 PERIODS = (14, 30)  # the expanded chart's choice of window, in days
 RECENT = 2  # "Recent signals": the latest measurement day and the one before it
-STALE_DAYS = 2  # older than this, the strip says no new data has arrived
 PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
 DEVICE_COLORS = {'Fitbit': '#4fa8ff', 'WHOOP': '#9d8cff'}
 READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
@@ -77,7 +76,8 @@ def window(end, days):
 
 
 def status(group, enrolled, people, catalog, access, today):
-    """The strip: latest day, publication time, staleness and connected people per device."""
+    """The strip: latest day, publication time and connected people per device (the Data through tile shows
+    how recent the data is; there is no separate staleness banner)."""
     latest = latest_group_day(people)
     published = stamp(group.get('built_at'))
     connected = {}
@@ -97,9 +97,6 @@ def status(group, enrolled, people, catalog, access, today):
     stale = None
     if latest is None:
         stale = 'No processed measurements are published yet.'
-    elif (today - latest).days > STALE_DAYS:
-        stale = (f'No new processed data since {latest.strftime("%d %b")}. Collection runs nightly at 00:00 and '
-                 'the board updates at 01:30 (Beirut).')
     return latest, tiles, stale
 
 

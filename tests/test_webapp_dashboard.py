@@ -171,7 +171,7 @@ class DashboardTests(EmbeddedTestCase):
         self.assertNotIn('Slept less than 6 hours', text)
         self.assertIn('older rules', text)
 
-    def test_status_strip_counts_and_staleness(self):
+    def test_status_strip_counts_and_no_staleness_banner(self):
         self.sign_in('team@example.test')
         text = self.home()
         self.assertIn('Data through', text)
@@ -182,7 +182,8 @@ class DashboardTests(EmbeddedTestCase):
             person['days'] = [{**d, 'd': (today() - timedelta(days=12)).isoformat()} for d in person['days'][:1]]
         with patch.object(EveryoneReader, '_published_board', side_effect=lambda: stale):
             text = self.client.get('/p/dashboard', params={'refresh': '1'}).text
-        self.assertIn('No new processed data since', text)
+        self.assertNotIn('No new processed data', text)  # removed at the team's request
+        self.assertIn('Data through', text)
 
     def test_organization_users_see_small_connection_counts_as_below_k(self):
         EveryoneReader.consents = consents({'p95': ('org-a', 'group_only', True)})
