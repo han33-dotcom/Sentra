@@ -195,3 +195,19 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-stages strong { display: block; margin: 6px 0 4px; font-size: 14px; }
 .nv-stages p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .nv-step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.nv-maker-form { display: grid; gap: 12px; }
+.nv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nv-label { min-width: 64px; color: var(--muted); font-size: 13px; }
+.nv-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.nv-pills label { cursor: pointer; }
+.nv-pills input { position: absolute; opacity: 0; pointer-events: none; }
+.nv-pills span { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line2); font-size: 13px; }
+.nv-pills input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nv-pills input:focus-visible + span { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.nv-maker-form > .button { justify-self: start; }
+.nv-maker .nv-downloads { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nv-link-button { background: none; border: 0; padding: 0; color: var(--accent-ink); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.nv-report-head ul { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12.5px; }
+.nv-section { border-top: 1px solid var(--line); padding: 10px 0; }
+.navy .nv-section > summary { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; }
+.nv-section[open] > summary { margin-bottom: 8px; }

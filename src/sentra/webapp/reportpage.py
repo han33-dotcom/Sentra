@@ -56,11 +56,30 @@ def report(data, reader, access, query, refresh=False):
     return value, offered, (days, demo, include), name
 
 
+OPEN_SECTIONS = 2  # the preview opens Participation and Group summary; the rest start collapsed
+
+
+def sections(items):
+    """(header, sections): the report's blocks before its first section, then one section per 'h2' heading.
+
+    Only the on-page preview is grouped this way, to keep it short; the downloads keep the full layout."""
+    header, grouped = [], []
+    for block in items:
+        if block[0] == 'h2':
+            grouped.append({'title': block[1], 'blocks': [], 'open': len(grouped) < OPEN_SECTIONS})
+        elif grouped:
+            grouped[-1]['blocks'].append(block)
+        else:
+            header.append(block)
+    return header, grouped
+
+
 def reports(data, reader, access, query, refresh=False):
     """Values for `reports.html`."""
     value, offered, (days, demo, include), name = report(data, reader, access, query, refresh)
+    header, grouped = sections(blocks(value))
     return {'intro': INTRO, 'recall': RECALL, 'periods': PERIODS, 'days': days, 'demo': demo, 'offered': offered,
-            'include': include, 'blocks': blocks(value), 'name': name}
+            'include': include, 'header': header, 'sections': grouped, 'name': name}
 
 
 def download(data, reader, access, form, kind):

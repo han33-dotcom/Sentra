@@ -1,47 +1,9 @@
 {% extends layout %}
-{% block page %}
-{% if notice %}<p class="info" role="status">{{ notice }}</p>
-{% elif error %}<p class="error" role="alert">{{ error }}</p>
-<p><a class="button" href="/p/reports">Check again</a></p>
-{% else %}
-<p class="nv-intro">{{ intro }}</p>
-
-<section class="nv-card" aria-labelledby="choose">
-  <h2 id="choose">Choose the report</h2>
-  <form method="get" action="/p/reports" class="nv-form">
-    <fieldset class="nv-choice">
-      <legend>Period</legend>
-      {% for n in periods %}<label class="nv-radio"><input type="radio" name="days" value="{{ n }}"{% if n == days %} checked{% endif %}> Last {{ n }} days</label>{% endfor %}
-    </fieldset>
-    <label class="nv-radio wide"><input type="checkbox" name="demo" value="1"{% if demo %} checked{% endif %}> Demonstration copy: only participants who agreed to internal project demonstrations, in group figures too</label>
-    <fieldset class="nv-choice wide">
-      <legend>Individual sections</legend>
-      {% for code in offered %}<label class="nv-radio"><input type="checkbox" name="person" value="{{ code }}"{% if code in include %} checked{% endif %}> {{ code }}</label>
-      {% else %}<span class="caption">Nobody shares individual details with you{% if demo %} and agreed to demonstrations{% endif %}.</span>{% endfor %}
-    </fieldset>
-    <button type="submit" class="button">Update preview</button>
-  </form>
-</section>
-
-<section class="nv-card" aria-labelledby="download">
-  <h2 id="download">Download</h2>
-  <form method="post" action="/p/reports/download" class="nv-downloads">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="days" value="{{ days }}">
-    {% if demo %}<input type="hidden" name="demo" value="1">{% endif %}
-    {% for code in include %}<input type="hidden" name="person" value="{{ code }}">{% endfor %}
-    <button type="submit" name="kind" value="pdf" class="button primary">Download PDF</button>
-    <button type="submit" name="kind" value="md" class="button">Download Markdown</button>
-  </form>
-  <p class="caption">{{ recall }}</p>
-</section>
-
-<article class="nv-card nv-report" aria-label="Report preview">
-{% for block in blocks %}
+{% macro render(items) %}
+{% for block in items %}
   {% if block[0] == 'title' %}<h2>{{ block[1] }}</h2>
-  {% elif block[0] == 'h2' %}<h3>{{ block[1] }}</h3>
   {% elif block[0] == 'h3' %}<h4>{{ block[1] }}</h4>
-  {% elif block[0] == 'p' %}<p>{% if block[2] %}<strong>{{ block[2] }}</strong> {% endif %}{{ block[1] }}</p>
+  {% elif block[0] == 'p' %}<p class="nv-muted">{% if block[2] %}<strong>{{ block[2] }}</strong> {% endif %}{{ block[1] }}</p>
   {% elif block[0] == 'table' %}<div class="nv-scroll"><table class="nv-table">
     <thead><tr>{% for h in block[1] %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in block[2] %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
@@ -50,6 +12,46 @@
     {% if subs %}<ul>{% for s in subs %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
   {% endif %}
 {% endfor %}
+{% endmacro %}
+{% block page %}
+{% if notice %}<p class="info" role="status">{{ notice }}</p>
+{% elif error %}<p class="error" role="alert">{{ error }}</p>
+<p><a class="button" href="/p/reports">Check again</a></p>
+{% else %}
+<p class="nv-intro">{{ intro }}</p>
+
+<section class="nv-card nv-maker" aria-labelledby="choose">
+  <h2 id="choose">Create a report</h2>
+  <form method="get" action="/p/reports" class="nv-maker-form">
+    <div class="nv-row"><span class="nv-label">Period</span>
+      <span class="nv-pills">{% for n in periods %}<label><input type="radio" name="days" value="{{ n }}"{% if n == days %} checked{% endif %}><span>{{ n }} days</span></label>{% endfor %}</span>
+    </div>
+    <div class="nv-row"><span class="nv-label">People</span>
+      <span class="nv-pills">{% for code in offered %}<label><input type="checkbox" name="person" value="{{ code }}"{% if code in include %} checked{% endif %}><span>{{ code }}</span></label>
+      {% else %}<span class="caption">Group figures only: nobody shares individual details with you{% if demo %} and agreed to demonstrations{% endif %}.</span>{% endfor %}</span>
+    </div>
+    <details class="nv-more"{% if demo %} open{% endif %}><summary>More options</summary>
+      <label class="nv-radio"><input type="checkbox" name="demo" value="1"{% if demo %} checked{% endif %}> Demonstration copy: only participants who agreed to internal project demonstrations, in group figures too</label>
+    </details>
+    <button type="submit" class="button">Update preview</button>
+  </form>
+  <form method="post" action="/p/reports/download" class="nv-downloads">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="days" value="{{ days }}">
+    {% if demo %}<input type="hidden" name="demo" value="1">{% endif %}
+    {% for code in include %}<input type="hidden" name="person" value="{{ code }}">{% endfor %}
+    <button type="submit" name="kind" value="pdf" class="button primary">Download PDF</button>
+    <button type="submit" name="kind" value="md" class="nv-link-button">or Markdown</button>
+  </form>
+  <p class="caption">{{ recall }}</p>
+</section>
+
+<article class="nv-card nv-report" aria-label="Report preview">
+  <div class="nv-report-head">{{ render(header) }}</div>
+  {% for section in sections %}<details class="nv-section"{% if section.open %} open{% endif %}>
+    <summary>{{ section.title }}</summary>
+    {{ render(section.blocks) }}
+  </details>{% endfor %}
 </article>
 {% endif %}
 {% endblock %}

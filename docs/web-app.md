@@ -175,6 +175,11 @@ the report is rebuilt from the current access decision, so a withdrawal applies 
 people the user may see individually are offered or included. The Docker image installs `reportlab` and
 `pillow` for the PDF.
 
+The page is kept short: one **Create a report** card holds the period and people (as pill toggles), the
+demonstration copy under "More options", and the downloads (PDF, or Markdown). The preview groups the report
+by section in collapsible blocks; Participation and Group summary start open, the others closed. Only the
+page is grouped; the downloaded files keep the full layout.
+
 ## Navy Wellness board (SEN-237)
 
 Inside the navy app the Wellness board takes the app's colors: `embedded.NAVY_BOARD` is added after the
