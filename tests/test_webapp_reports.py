@@ -65,8 +65,19 @@ class ReportTests(EmbeddedTestCase):
         self.assertIn('### p91', body)
         self.assertEqual(ids(body), {'p91'})
         preview = self.page(days='7', person='p91')
-        for heading in re.findall(r'^## (.+)$', body, re.M):
-            self.assertIn(f'<h3>{heading}</h3>', preview)
+        headings = re.findall(r'^## (.+)$', body, re.M)
+        self.assertEqual(re.findall(r'<summary>([^<]+)</summary>', preview.split('aria-label="Report preview"')[1]),
+                         headings)  # every report section is in the preview, collapsible, in the same order
+
+    def test_preview_opens_only_the_first_sections_and_keeps_choices_in_one_card(self):
+        self.sign_in('officer@a.test')
+        text = self.page(days='7')
+        opened = re.findall(r'<details class="nv-section"( open)?>', text)
+        self.assertEqual(opened[:2], [' open', ' open'])
+        self.assertTrue(all(not flag for flag in opened[2:]))
+        maker = text.split('aria-labelledby="choose"')[1].split('</section>')[0]
+        for part in ('name="days"', 'name="person"', 'name="demo"', 'value="pdf"', 'value="md"'):
+            self.assertIn(part, maker)
 
     def test_pdf_download_carries_the_same_boundaries(self):
         self.sign_in('officer@a.test')
