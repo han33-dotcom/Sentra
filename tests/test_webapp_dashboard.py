@@ -135,6 +135,30 @@ class DashboardTests(EmbeddedTestCase):
         self.sign_in('officer@a.test')
         self.assertNotIn('Earlier signals', self.home())
 
+    def test_each_trend_card_links_to_its_expanded_chart(self):
+        self.sign_in('team@example.test')
+        text = self.home()
+        for key, *_ in dashboard.MEASURES:
+            self.assertIn(f'href="/p/dashboard?expand={key}&amp;days=14"', text)
+
+    def test_expanded_chart_offers_14_and_30_days_only(self):
+        self.sign_in('team@example.test')
+        text = self.client.get('/p/dashboard', params={'expand': 'sleep', 'days': '30'}).text
+        self.assertIn('<h2 id="expanded">Sleep <span>(h)</span></h2>', text)
+        self.assertIn('href="/p/dashboard?expand=sleep&amp;days=30" class="active"', text)
+        self.assertIn('href="/p/dashboard?expand=sleep&amp;days=14"', text)
+        self.assertNotIn('days=90', text)
+        self.assertIn('<svg', text)
+        self.assertNotIn('>Data collected</h2>', text)
+        fallback = self.client.get('/p/dashboard', params={'expand': 'sleep', 'days': '90'}).text
+        self.assertIn('href="/p/dashboard?expand=sleep&amp;days=14" class="active"', fallback)
+
+    def test_unknown_expand_key_shows_the_normal_dashboard(self):
+        self.sign_in('team@example.test')
+        text = self.client.get('/p/dashboard', params={'expand': 'nope'}).text
+        self.assertIn('>Data collected</h2>', text)
+        self.assertNotIn('id="expanded"', text)
+
     def test_signals_from_older_rules_are_not_shown(self):
         old = rich_board()
         old['assessment_version'] = 'older'
