@@ -181,3 +181,5 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-report h3 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 18px 0 6px; }
 .nv-report h4 { font-size: 14px; margin: 14px 0 4px; color: var(--accent-ink); }
 .nv-report p, .nv-report li { color: var(--ink); }
+.nv-archive > summary { font-size: 15px; font-weight: 600; color: var(--accent-ink); margin: 0; }
+.nv-archive[open] > summary { margin-bottom: 10px; }
