@@ -183,3 +183,9 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-report p, .nv-report li { color: var(--ink); }
 .nv-archive > summary { font-size: 15px; font-weight: 600; color: var(--accent-ink); margin: 0; }
 .nv-archive[open] > summary { margin-bottom: 10px; }
+.nv-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.nv-expand, .nv-back { color: var(--accent-ink); font-size: 13px; text-decoration: none; }
+.nv-expand:hover, .nv-back:hover { text-decoration: underline; }
+.nv-periods { display: flex; gap: 8px; margin: 4px 0 12px; }
+.nv-periods a { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line2); color: inherit; text-decoration: none; font-size: 13px; }
+.nv-periods a.active { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--bg, #0b1530); }

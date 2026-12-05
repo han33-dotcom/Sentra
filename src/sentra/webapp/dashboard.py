@@ -30,6 +30,7 @@ SLUGS = ('dashboard',)
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 DAYS = 30  # coverage and trend window, ending on the latest measurement day
 MIN_DAYS = 14  # #241: the window starts when the group was collecting, but never shows fewer days
+PERIODS = (14, 30)  # the expanded chart's choice of window, in days
 RECENT = 2  # "Recent signals": the latest measurement day and the one before it
 STALE_DAYS = 2  # older than this, the strip says no new data has arrived
 PROVIDERS = {'google_health': 'Fitbit', 'whoop': 'WHOOP'}
@@ -137,17 +138,36 @@ def group_series(people, key, usual_key, scale, decimals, days):
     return rows, hidden
 
 
+def card(people, measure, days, height=170, label_gap=80):
+    key, title, unit, usual_key, scale, decimals = measure
+    rows, hidden = group_series(people, key, usual_key, scale, decimals, days)
+    value = {'key': key, 'title': title, 'unit': unit, 'chart': None, 'devices': sorted(hidden)}
+    if rows:
+        value['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=height,
+                                      colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
+                                      lines=True, label_gap=label_gap, alt=f'Group {title.lower()} by day, per device')
+    return value
+
+
 def trends(people, days):
-    cards = []
-    for key, title, unit, usual_key, scale, decimals in MEASURES:
-        rows, hidden = group_series(people, key, usual_key, scale, decimals, days)
-        card = {'title': title, 'unit': unit, 'chart': None, 'devices': sorted(hidden)}
-        if rows:
-            card['chart'] = charts.trend(rows, title, unit, baseline=usual_key is not None, height=170,
-                                         colors=DEVICE_COLORS, usual_label="Group's usual level", zero=False,
-                                         lines=True, label_gap=80, alt=f'Group {title.lower()} by day, per device')
-        cards.append(card)
-    return cards
+    return [card(people, measure, days) for measure in MEASURES]
+
+
+def expanded(people, key, end, query):
+    """One measure drawn large over the chosen PERIODS window ending on the dashboard's last day, or None."""
+    measure = next((m for m in MEASURES if m[0] == key), None)
+    if measure is None:
+        return None
+    try:
+        period = int(query.get('days', PERIODS[0]))
+    except (TypeError, ValueError):
+        period = PERIODS[0]
+    if period not in PERIODS:
+        period = PERIODS[0]
+    days = window(end, period)
+    value = card(people, measure, days, height=360, label_gap=60)
+    value.update(period=period, periods=PERIODS, first=label(days[0]), last=label(days[-1]))
+    return value
 
 
 def signals(shown, days, assessment_version, latest):
@@ -189,6 +209,10 @@ def dashboard(data, reader, access, query, refresh=False):
     if since and since > days[0]:
         days = days[min(days.index(since), DAYS - MIN_DAYS):]
     shown = sorted((p for p in people if access.can_view_individual(p.get('id'))), key=lambda p: p['id'])
+    if query.get('expand'):
+        big = expanded(people, query.get('expand'), end, query)
+        if big is not None:
+            return {'intro': INTRO, 'k': K_ANONYMITY, 'expanded': big, 'footer': FOOTER}
     look, archive, look_note = signals(shown, days, group.get('assessment_version'), latest)
     return {'intro': INTRO, 'k': K_ANONYMITY, 'tiles': tiles, 'stale': stale, 'days': days,
             'labels': {d: label(d) for d in days[::-7]}, 'first': label(days[0]), 'last': label(days[-1]),

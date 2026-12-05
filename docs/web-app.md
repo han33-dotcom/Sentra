@@ -124,6 +124,9 @@ medical advisor's consultation notes; the other pages stay reachable through **A
   daily medians per device (Fitbit and WHOOP are never pooled), with the median of contributors' own usual
   level as grey ticks. A device-day with fewer than k contributors is left out, and a device that never
   reaches k is not drawn. The value axis fits the data instead of starting at zero.
+  Each card has an **Expand** link (`/p/dashboard?expand=<measure>&days=14`) that draws the same group
+  chart large over the last 14 or 30 days ending on the dashboard's last day, with the same k rule; any
+  other period falls back to 14 days.
 - **Recent signals** (shown first, right under the status strip): the board's own signals (`f`) on the
   latest two days with data (the latest measurement day and the day before, so a board running a day behind
   still shows its newest signals) for individually visible people, with the reading and usual value, marked
