@@ -134,7 +134,7 @@ medical advisor's consultation notes; the other pages stay reachable through **A
 - **Recent signals** (shown first, right under the status strip): the board's own signals (`f`) on the
   latest two days with data (the latest measurement day and the day before, so a board running a day behind
   still shows its newest signals) for individually visible people, with the reading and usual value, marked
-  provisional, followed by the response path (recheck and talk, sleep and lifestyle feedback, suggest a
+  provisional, followed by the response path (recheck and talk, suggest a
   physician review). Older signals in the page window stay in a collapsed "Earlier signals" archive at the
   end of the page. Signals from a board under older rules are not shown. The page computes no new rule and
   changes no threshold.

@@ -49,7 +49,7 @@ MEASURES = (
 )
 INTRO = ("Wellness information from participants' own wearables, compared with each person's usual pattern. "
          'Not a medical assessment or diagnosis.')
-RESPONSE = ('What to do: recheck the readings and talk with the person; share sleep and lifestyle feedback; if a '
+RESPONSE = ('What to do: recheck the readings and talk with the person; if a '
             'change persists or the person feels unwell, suggest a review with a physician.')
 FOOTER = ('Missing or unusable readings are shown as missing, never filled in. Group figures need at least '
           f'{K_ANONYMITY} contributors per device and day ({MINIMUM["sleep_hr"]} for heart rate during sleep). Signals use provisional rules pending medical sign-off.')
