@@ -159,6 +159,10 @@ password come from the `[followups]` table of the same viewer settings file; wit
 recording is not configured. Notes are plain text. Each signal line on the dashboard links to
 Follow-ups with that person preselected.
 
+The page opens with a **Follow-up stages** board: Signal flagged → Recheck readings → Talk with the person →
+Suggest physician review → Resolved, each with one line on what it means. It is display only; stored
+follow-ups keep the database statuses (open, ongoing, resolved) until a stage field is added.
+
 ## Reports (SEN-220)
 
 **Reports** (`webapp/reportpage.py`, `templates/reports.html`) is the Streamlit `reports_page` in the navy

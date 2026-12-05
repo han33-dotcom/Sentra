@@ -11,6 +11,15 @@ from ..follow_ups import (GUIDANCE, NOTE_LIMIT, STATUSES, assignees, can_record,
 from ..viewer_data import BEIRUT
 
 SLUGS = ('follow-ups',)
+# How a team could respond after a signal: shown as a board of stages. Display only for now; stored follow-ups
+# keep the database's own statuses (open, ongoing, resolved).
+STAGES = (
+    ('Signal flagged', "A provisional signal appears for a person, compared with their own usual pattern."),
+    ('Recheck readings', 'Check the next nights of data and whether the device was worn properly.'),
+    ('Talk with the person', 'A short, private conversation about how they feel and their recent sleep.'),
+    ('Suggest physician review', 'If the change persists or the person feels unwell, suggest seeing a physician.'),
+    ('Resolved', 'Readings are back to usual or the conversation closed the matter.'),
+)
 GROUP = 'group'
 FILTERS = {'open': ('Open and ongoing', ('open', 'ongoing')), 'resolved': ('Resolved', ('resolved',)),
            'all': ('All', None)}
@@ -66,7 +75,7 @@ def follow_ups(data, reader, access, query, refresh=False):
             f"Showing the latest {len(item['events'])} of {item['event_count']} events.",
             'editable': can_update(access, item), 'assignee_active': item['assignee'] in staff})
     about = query.get('about') if query.get('about') in access.individuals else GROUP
-    return {'intro': INTRO, 'guidance': GUIDANCE, 'limit': NOTE_LIMIT, 'statuses': STATUSES,
+    return {'stages': STAGES, 'intro': INTRO, 'guidance': GUIDANCE, 'limit': NOTE_LIMIT, 'statuses': STATUSES,
             'filters': {k: v[0] for k, v in FILTERS.items()}, 'show': show, 'items': items,
             'recorder': can_record(access), 'subjects': sorted(access.individuals), 'about': about,
             'people': staff, 'saved': SAVED.get(query.get('saved')),
