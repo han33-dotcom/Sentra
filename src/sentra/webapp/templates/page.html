@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "_logo.html" import mark %}
 {% block title %}{{ page.title }} · Sentra{% endblock %}
 {% block body %}
 <div class="layout">
   <nav class="sidebar" aria-label="Raw data">
-    <div class="brand"><span class="mark">s</span><span><span class="wordmark">sentra</span><span class="eyebrow">Raw data</span></span></div>
+    <div class="brand">{{ mark(34, "light") }}<span><span class="wordmark">sentra</span><span class="eyebrow">Raw data</span></span></div>
     <p class="viewer">{{ viewer }}</p>
     <a class="nav-item back" href="/p/dashboard">← Main dashboard</a>
     {% for item in raw_pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}{% if item.slug in explorer_slugs %}{{ nav_query }}{% endif %}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>

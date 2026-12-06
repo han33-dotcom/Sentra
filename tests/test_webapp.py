@@ -73,7 +73,7 @@ class SignedOutTests(WebAppTestCase):
     def test_signed_out_visitor_sees_only_the_sign_in_page(self):
         page = self.client.get('/')
         self.assertEqual(page.status_code, 200)
-        self.assertIn('Sign in with Google', page.text)
+        self.assertIn('Continue with Google', page.text)
         self.assertEqual(self.nav(page.text), ())
         self.rows.assert_not_called()
 
@@ -304,6 +304,66 @@ class PackagingTests(unittest.TestCase):
                 'from sentra.webapp.app import create_app; print("ok")')
         result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
         self.assertEqual(result.stdout.strip(), 'ok', result.stderr)
+
+
+class BrandTests(WebAppTestCase):
+    """#268: the agreed logo and sign-in page, inside the unchanged strict CSP."""
+    def test_sign_in_page_follows_the_agreed_design(self):
+        page = self.client.get('/')
+        for text in ('Know who is fit for shift before the first lift.', 'Sentra is not a medical device.',
+                     'Use the work email your site admin invited.', 'Continue with Google', 'class="logo-mark"',
+                     'class="si-wordmark">sentra<', '/static/favicon.svg'):
+            self.assertIn(text, page.text)
+        self.assertIn('href="/login"', page.text)
+
+    def test_design_keeps_the_strict_content_security_policy(self):
+        page = self.client.get('/')
+        self.assertIn("style-src 'self'", page.headers['Content-Security-Policy'])
+        self.assertIn("font-src 'self'", page.headers['Content-Security-Policy'])
+        self.assertNotIn(' style="', page.text)
+        self.assertNotIn('<script>', page.text)
+        self.assertNotIn('fonts.googleapis', page.text)
+
+    def test_mockup_controls_without_a_back_end_are_not_links(self):
+        text = self.client.get('/').text
+        self.assertNotIn('href="#"', text)
+        self.assertNotIn('Request a pilot', text)
+        self.assertNotIn('Keep me signed in', text)
+
+    def test_favicon_is_served(self):
+        icon = self.client.get('/static/favicon.svg')
+        self.assertEqual(icon.status_code, 200)
+        self.assertIn('image/svg+xml', icon.headers['content-type'])
+        self.assertIn('#6D6DFF', icon.text)
+
+    def test_refused_visitor_sees_the_brand_and_a_way_back(self):
+        page = self.sign_in('stranger@example.test')
+        self.assertIn('class="logo-mark"', page.text)
+        self.assertIn('Back to sign-in', page.text)
+
+    def test_mark_follows_the_logo_rules(self):
+        from sentra.webapp.app import HERE
+        from jinja2 import Environment, FileSystemLoader
+        env = Environment(loader=FileSystemLoader(HERE / 'templates'))
+        draw = lambda size, tone='dark': env.from_string(
+            '{% from "_logo.html" import mark %}{{ mark(size, tone) }}').render(size=size, tone=tone)
+        large, small, light = draw(44), draw(24), draw(34, 'light')
+        self.assertIn('M19.5 44', large)        # the inner (violet) wave at 32 px and larger
+        self.assertNotIn('M19.5 44', small)     # dropped under 32 px, with thicker lines
+        self.assertIn('stroke-width="7"', small)
+        self.assertIn('#9D8CFF', large)
+        self.assertNotIn('#9D8CFF', light)      # one colour on light backgrounds
+        self.assertIn('stroke="#050A1C"', light)
+        for drawn in (large, small, light):
+            self.assertNotIn('Gradient', drawn)
+
+    def test_placeholder_s_mark_is_gone_from_every_layout(self):
+        from sentra.webapp.app import HERE
+        for name in ('navy.html', 'page.html', 'signin.html', 'message.html'):
+            text = (HERE / 'templates' / name).read_text(encoding='utf-8')
+            with self.subTest(template=name):
+                self.assertNotIn('mark">s</span>', text)
+                self.assertIn('{{ mark(', text)
 
 
 if __name__ == '__main__':

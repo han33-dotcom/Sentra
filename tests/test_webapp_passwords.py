@@ -96,6 +96,9 @@ class PasswordSignInTests(unittest.TestCase):
         self.assertIn('action="/login/password"', text)
         self.assertIn('type="password"', text)
         self.assertIn('href="/login"', text)
+        self.assertIn('Continue with Google', text)
+        self.assertIn('data-toggle-password="si-password"', text)  # Show/Hide, shown by web.js
+        self.assertIn('name="csrf"', text)
 
     def test_form_is_hidden_when_password_sign_in_is_off(self):
         from fastapi.testclient import TestClient
