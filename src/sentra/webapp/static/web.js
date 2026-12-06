@@ -36,3 +36,22 @@ document.querySelectorAll('iframe[data-fit]').forEach(function (frame) {
   if (frame.contentDocument && frame.contentDocument.readyState === 'complete'
       && frame.contentDocument.URL !== 'about:blank') { watchFrame(frame); }
 });
+
+// Sign-in page (#268): Show/Hide for the password (the button stays hidden without script), and
+// "Signing in…" on the button while the form posts.
+document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
+  var input = document.getElementById(button.getAttribute('data-toggle-password'));
+  if (!input) { return; }
+  button.hidden = false;
+  button.addEventListener('click', function () {
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+});
+document.querySelectorAll('form[data-signing-in]').forEach(function (form) {
+  var button = form.querySelector('button[type="submit"]');
+  form.addEventListener('submit', function () { if (button) { button.textContent = 'Signing in…'; } });
+  window.addEventListener('pageshow', function () { if (button) { button.textContent = 'Sign in'; } });
+});

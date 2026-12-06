@@ -1,0 +1,18 @@
+{#- The Sentra "signal helmet" mark (#268), drawn inline so the strict CSP needs no extra request.
+    Sky dot: the worker. Violet wave: the wellness signal. Indigo wave and brim: the safety layer and baseline.
+    Rules from the agreed logo sheet: under 32 px the inner wave is dropped and the lines are thicker;
+    on light backgrounds the mark is one colour (midnight) with an indigo dot; never a gradient,
+    and never green, amber or red. -#}
+{% macro mark(size=44, tone='dark', class='') -%}
+{%- set small = size < 32 -%}
+{%- set wave = '#050A1C' if tone == 'light' else '#6D6DFF' -%}
+{%- set inner = '#050A1C' if tone == 'light' else '#9D8CFF' -%}
+{%- set dot = '#6D6DFF' if tone == 'light' else '#4FA8FF' -%}
+{%- set width = 7 if small else 5 -%}
+<svg class="logo-mark{% if class %} {{ class }}{% endif %}" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g transform="translate(0 -3)" fill="none" stroke-linecap="round"><path d="M12 44 A18 18 0 0 1 48 44" stroke="{{ wave }}" stroke-width="{{ width }}"/>{% if not small %}<path d="M19.5 44 A10.5 10.5 0 0 1 40.5 44" stroke="{{ inner }}" stroke-width="5"/>{% endif %}<path d="M26 44 A4 4 0 0 1 34 44 Z" fill="{{ dot }}" stroke="{{ dot }}" stroke-width="2" stroke-linejoin="round"/><path d="M8 44 H57" stroke="{{ wave }}" stroke-width="{{ width }}"/></g></svg>
+{%- endmacro %}
+
+{#- The large faint waves behind the sign-in brand panel. -#}
+{% macro watermark() -%}
+<svg class="si-watermark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round"><path d="M12 44 A18 18 0 0 1 48 44" stroke="#6D6DFF" stroke-width="3"/><path d="M19.5 44 A10.5 10.5 0 0 1 40.5 44" stroke="#9D8CFF" stroke-width="3"/><path d="M8 44 H57" stroke="#6D6DFF" stroke-width="3"/></g></svg>
+{%- endmacro %}
