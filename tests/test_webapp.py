@@ -12,9 +12,9 @@ USERS = [{'org_id': 'org-a', 'email': 'officer@a.test', 'role': 'officer', 'acti
          {'org_id': 'org-a', 'email': 'reviewer@a.test', 'role': 'reviewer', 'active': True}]
 CONSENTS = [{'participant_id': 'p91', 'org_id': 'org-a', 'sharing': 'individual',
              'withdrawn': False, 'membership_open': True}]
-PAGES = ('Dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Wellness board', 'Reviewer',
+PAGES = ('Sites', 'Dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Wellness board', 'Reviewer',
          'Organization overview', 'Profiles', 'Trends', 'Follow-ups', 'Reports')
-MAIN_NAV = ('Dashboard', 'Wellness board', 'Follow-ups', 'Reports', 'Raw data')  # the navy app (#234)
+MAIN_NAV = ('Sites', 'Dashboard', 'Wellness board', 'Follow-ups', 'Reports', 'Raw data')  # the navy app (#234)
 RAW_NAV = ('← Main dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Reviewer',
            'Organization overview', 'Profiles', 'Trends')
 
@@ -128,10 +128,10 @@ class RoleTests(WebAppTestCase):
             with self.subTest(page=page.title):
                 response = self.client.get(f'/p/{page.slug}')
                 # The explorer (#216), board/reviewer (#217) and organization (#218) pages need the data connection.
-                self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218, 219, 220, 232) else 200)
+                self.assertEqual(response.status_code, 503 if page.task in (216, 217, 218, 219, 220, 232, 264) else 200)
                 self.assertIn(f'<h1>{page.title}</h1>', response.text)
                 self.assertEqual('<body class="navy">' in response.text, page.slug in
-                                 ('dashboard', 'wellness-board', 'follow-ups', 'reports'))
+                                 ('sites', 'dashboard', 'wellness-board', 'follow-ups', 'reports'))
                 self.assertIn('aria-current="page"', response.text)
 
     def test_unknown_account_is_refused_and_signed_out(self):

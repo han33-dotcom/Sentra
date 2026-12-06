@@ -39,7 +39,7 @@ class DashboardTests(EmbeddedTestCase):
         self.addCleanup(published.stop)
 
     def home(self):
-        response = self.client.get('/')
+        response = self.client.get('/p/dashboard')
         self.assertEqual(response.status_code, 200)
         return response.text
 

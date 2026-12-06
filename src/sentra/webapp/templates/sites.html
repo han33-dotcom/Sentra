@@ -1,0 +1,40 @@
+{% extends "navy.html" %}
+{% block heading %}Sites overview{% endblock %}
+{% block page %}
+  {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
+  <p class="nv-intro">{{ intro }}</p>
+  <section class="nv-strip" aria-label="Status">
+    {% for tile in tiles %}<div class="nv-tile"><span>{{ tile.label }}</span><strong{% if tile.amber %} class="st-amber"{% endif %}>{{ tile.value }}</strong></div>
+    {% endfor %}
+  </section>
+  <p class="nv-muted st-sample">{{ sample }}{% if signals_note %} {{ signals_note }}{% endif %}</p>
+
+  <div class="st-map" id="st-map">
+    <svg viewBox="0 0 1000 560" role="img" aria-label="City map with {{ sites|length }} monitored sites">
+      <defs>
+        <linearGradient id="st-scan" x1="0" x2="1"><stop offset="0" stop-color="#6274ff" stop-opacity="0"/><stop offset="1" stop-color="#6274ff" stop-opacity=".1"/></linearGradient>
+        <radialGradient id="st-vig" cx="50%" cy="50%" r="70%"><stop offset=".6" stop-color="#050a1c" stop-opacity="0"/><stop offset="1" stop-color="#050a1c" stop-opacity=".75"/></radialGradient>
+      </defs>
+      <rect width="1000" height="560" fill="#070d26"/>
+      <g class="st-city"></g>
+      <rect class="st-sweep" x="0" y="0" width="200" height="560" fill="url(#st-scan)"/>
+      <rect width="1000" height="560" fill="url(#st-vig)" pointer-events="none"/>
+      <g class="st-links" fill="none" stroke="#3a48a8" stroke-width="1.3" stroke-dasharray="4 7"></g>
+      <g class="st-sites"></g>
+    </svg>
+    {% if updated %}<div class="st-updated">Board updated {{ updated }}</div>{% endif %}
+    <div class="st-legend"><span><i class="st-dot"></i>Participant</span><span><i class="st-dot amber"></i>Has a recent signal</span></div>
+    <div class="st-compass" aria-hidden="true">▲<br>N</div>
+  </div>
+  <script type="application/json" id="st-data">{{ map|tojson }}</script>
+
+  <div class="st-list">
+    {% for site in sites %}<a class="st-site" href="{{ site.href }}" data-site="{{ site.id }}">
+      <strong>{{ site.name }}</strong>
+      <span>{{ site.people }} people · {{ site.device }}</span>
+      <span class="{{ 'st-amber' if site.signals else 'st-ok' }}">{% if site.signals %}{{ site.signals }} recent signal{{ 's' if site.signals != 1 }}{% else %}No recent signals{% endif %}</span>
+    </a>{% endfor %}
+  </div>
+  {% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/sites.js?v={{ version }}" defer></script>{% endblock %}
