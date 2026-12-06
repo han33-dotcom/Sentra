@@ -115,8 +115,8 @@ Signing in opens **Dashboard**, a navy page for the 7 December demo (`webapp/das
 medical advisor's consultation notes; the other pages stay reachable through **All pages**.
 
 - **Status strip:** latest measurement day, board publication time, participants, and connected
-  participants per device. Organization users see small connection counts as `<k`. After two days without
-  new processed data the page says so.
+  participants per device. Organization users see small connection counts as `<k`. The Data through tile shows how recent the data is; there is no separate
+  staleness banner.
 - **Data collected:** one row per individually visible participant code (no names) and one cell per day for
   the last 30 days. A cell is filled when the board has any processed reading that day; missing days stay
   empty. Group-only participants never appear as rows.
