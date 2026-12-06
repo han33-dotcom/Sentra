@@ -448,9 +448,12 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         # Only the embedded board/reviewer documents set their own policy and framing (`embedded.view_policy`).
         own = (request.url.path.endswith('/view') and 'Content-Security-Policy' in response.headers
                and response.headers.get('X-Frame-Options') == 'SAMEORIGIN')
+        # 'same-origin', not 'no-referrer': under 'no-referrer' Chromium sends `Origin: null` on a plain
+        # form post, which the same-origin check above refuses (sign-out, downloads, follow-ups, sign-in).
+        # Other sites still get no referrer.
         response.headers.update({
             'Content-Security-Policy': response.headers['Content-Security-Policy'] if own else CSP,
-            'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
             'X-Frame-Options': 'SAMEORIGIN' if own else 'DENY',
             'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
             'Cross-Origin-Opener-Policy': 'same-origin',

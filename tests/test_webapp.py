@@ -216,7 +216,7 @@ class HeaderTests(WebAppTestCase):
                 self.assertIn("frame-ancestors 'none'", headers['content-security-policy'])
                 self.assertEqual(headers['x-frame-options'], 'DENY')
                 self.assertEqual(headers['x-content-type-options'], 'nosniff')
-                self.assertEqual(headers['referrer-policy'], 'no-referrer')
+                self.assertEqual(headers['referrer-policy'], 'same-origin')  # keeps form posts' Origin
                 self.assertIn('max-age=', headers['strict-transport-security'])
         self.assertEqual(self.client.get('/p/sleep').headers['cache-control'], 'no-store')
 
