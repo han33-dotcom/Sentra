@@ -130,7 +130,9 @@ medical advisor's consultation notes; the other pages stay reachable through **A
   provide it. The card and the footer say so; every other group figure keeps k.
   Each card has an **Expand** link (`/p/dashboard?expand=<measure>&days=14`) that draws the same group
   chart large over the last 14 or 30 days ending on the dashboard's last day, with the same k rule; any
-  other period falls back to 14 days.
+  other period falls back to 14 days. The expanded view starts with **What this measures**: two plain-language lines per
+  measure for managers (what the reading is and why a change from someone's usual can matter), in wellness
+  wording with no reference ranges or medical claims (`dashboard.EXPLAIN`).
 - **Recent signals** (shown first, right under the status strip): the board's own signals (`f`) on the
   latest two days with data (the latest measurement day and the day before, so a board running a day behind
   still shows its newest signals) for individually visible people, with the reading and usual value, marked
