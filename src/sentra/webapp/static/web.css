@@ -216,3 +216,6 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .signin-form input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 8px; }
 .signin-or { color: var(--muted, #667); font-size: .85rem; margin: .6rem 0; }
 .nv-minimum { font-size: 11.5px; color: var(--muted); margin-left: auto; margin-right: 10px; }
+.nv-explain { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line2); }
+.nv-explain h3 { margin: 0 0 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--accent-ink); }
+.nv-explain p { margin: 2px 0; font-size: 13.5px; color: var(--ink); line-height: 1.5; }

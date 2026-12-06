@@ -46,6 +46,18 @@ MEASURES = (
     ('sleep_hr', 'Heart rate during sleep', 'bpm', 'sleep_hr_b', 1, 0),
     ('spo2', 'Blood oxygen at night', '%', None, 1, 1),
 )
+# "What this measures" on the expanded chart (#260): plain wording for managers, wellness only, no reference
+# ranges or medical claims.
+EXPLAIN = {
+    'sleep': ('Hours actually asleep each night, not time in bed, as measured by the wearable.',
+              "Shorter sleep than a person's usual can affect alertness and focus on the next shift."),
+    'rhr': ("The heart rate when the body is fully at rest, as estimated by the wearable each day.",
+            "A rise above someone's own usual level can come with poor sleep, stress, tiredness or a cold."),
+    'sleep_hr': ('The average heart rate while asleep. Only Fitbit provides this reading.',
+                 "A night above someone's usual can follow a late meal, alcohol, stress or a hard day."),
+    'spo2': ('How much oxygen the blood carries during sleep. Only WHOOP provides this reading here.',
+             'Values stay within a narrow band; small night-to-night changes are normal.'),
+}
 INTRO = ("Wellness information from participants' own wearables, compared with each person's usual pattern. "
          'Not a medical assessment or diagnosis.')
 RESPONSE = ('What to do: recheck the readings and talk with the person; if a '
@@ -168,7 +180,7 @@ def expanded(people, key, end, query):
         period = PERIODS[0]
     days = window(end, period)
     value = card(people, measure, days, height=360, label_gap=60)
-    value.update(period=period, periods=PERIODS, first=label(days[0]), last=label(days[-1]))
+    value.update(explain=EXPLAIN.get(key, ()), period=period, periods=PERIODS, first=label(days[0]), last=label(days[-1]))
     return value
 
 

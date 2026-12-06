@@ -156,6 +156,19 @@ class DashboardTests(EmbeddedTestCase):
         fallback = self.client.get('/p/dashboard', params={'expand': 'sleep', 'days': '90'}).text
         self.assertIn('href="/p/dashboard?expand=sleep&amp;days=14" class="active"', fallback)
 
+    def test_expanded_chart_explains_what_it_measures_in_plain_words(self):
+        self.assertEqual(set(dashboard.EXPLAIN), {m[0] for m in dashboard.MEASURES})
+        self.sign_in('team@example.test')
+        for key, *_ in dashboard.MEASURES:
+            text = self.client.get('/p/dashboard', params={'expand': key}).text
+            self.assertIn('<h3>What this measures</h3>', text)
+            for line in dashboard.EXPLAIN[key]:
+                self.assertIn(line.replace("'", '&#39;'), text)
+        self.assertNotIn('What this measures', self.home())
+        for lines in dashboard.EXPLAIN.values():
+            for word in ('diagnos', 'disease', 'normal range'):
+                self.assertNotIn(word, ' '.join(lines).lower())
+
     def test_unknown_expand_key_shows_the_normal_dashboard(self):
         self.sign_in('team@example.test')
         text = self.client.get('/p/dashboard', params={'expand': 'nope'}).text
