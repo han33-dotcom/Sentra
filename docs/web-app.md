@@ -108,6 +108,24 @@ values, personal baselines and the publishable end date are the Streamlit ones.
   ticks for the person's usual value, one colour per device, empty days left empty.
 - "Reload overview/profiles/trends" downloads the published board again and re-reads the catalog.
 
+## Sites overview (SEN-264)
+
+**Sites** (`webapp/sites.py`, `templates/sites.html`, `static/sites.js`) is the navy home page, shown right
+after sign-in and before the dashboards: a city map with one zone per site, the number of people and recent
+signals per site, and one dot per individually visible participant (amber when they have a recent signal).
+Clicking a zone or its card zooms in and opens the dashboard for that site, `/p/dashboard?site=<id>`, which
+shows only that site's people, connections, group charts and signals ("← All sites" returns).
+
+There is no site field in the data yet, so a site is a wearable device for now: **Riverside Plant** is the
+Fitbit group and **Harbor Depot** the WHOOP group. That keeps 5 people per device at each site, so the group
+charts still work. The names and map positions are demonstration values in `sites.SITES`, and the page says
+so; nothing is written to the database. Headcounts follow the k rule for organization users, and dots and
+signal counts cover only people the user may see individually. The map script reads its data from a
+non-executable JSON block, so the page keeps the app's strict content security policy. Without script the
+site cards are plain links.
+
+To go back to the dashboard as the home page, revert the SEN-264 pull request.
+
 ## Main dashboard (SEN-232)
 
 Signing in opens **Dashboard**, a navy page for the 7 December demo (`webapp/dashboard.py`,

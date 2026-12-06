@@ -215,6 +215,14 @@ def signals(shown, days, assessment_version, latest):
 def dashboard(data, reader, access, query, refresh=False):
     """Values for `dashboard.html`."""
     group, enrolled, scope, people, catalog = organization(data, reader, access, refresh)
+    from .sites import BY_ID  # the Sites overview (#264) imports this module
+    site = BY_ID.get(query.get('site') or '')
+    if site:  # a site is one device for now: only its people, connections and group figures
+        people = [p for p in people if p.get('device') == site['device']]
+        ids = {p.get('id') for p in people}
+        catalog = [r for r in catalog if PROVIDERS.get(r.get('provider')) == site['device']]
+        enrolled = [e for e in enrolled if e in ids]
+    site_q = f"site={site['id']}&" if site else ''
     today = beirut_today()
     latest, tiles, stale = status(group, enrolled, people, catalog, access, today)
     end = max(latest, today - timedelta(days=1)) if latest else today - timedelta(days=1)
@@ -226,14 +234,16 @@ def dashboard(data, reader, access, query, refresh=False):
     if query.get('expand'):
         big = expanded(people, query.get('expand'), end, query)
         if big is not None:
-            return {'intro': INTRO, 'k': K_ANONYMITY, 'expanded': big, 'footer': FOOTER}
+            return {'intro': INTRO, 'k': K_ANONYMITY, 'expanded': big, 'footer': FOOTER, 'site': site,
+                    'site_q': site_q}
     look, archive, look_note = signals(shown, days, group.get('assessment_version'), latest)
     return {'intro': INTRO, 'k': K_ANONYMITY, 'tiles': tiles, 'stale': stale, 'days': days,
             'labels': {d: label(d) for d in days[::-7]}, 'first': label(days[0]), 'last': label(days[-1]),
             'trimmed': since is not None and len(days) < DAYS,
             'coverage': coverage(shown, days),
             'nobody': None if shown else NOBODY, 'trends': trends(people, days),
-            'look': look, 'archive': archive, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER}
+            'look': look, 'archive': archive, 'look_note': look_note, 'response': RESPONSE, 'footer': FOOTER,
+            'site': site, 'site_q': site_q}
 
 
 PAGES = {'dashboard': dashboard}

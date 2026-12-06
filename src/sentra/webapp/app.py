@@ -23,7 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import dashboard, embedded, explorer, followups, orgpages, passwords, reportpage
+from . import dashboard, embedded, explorer, followups, orgpages, passwords, reportpage, sites
 from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -103,6 +103,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return embedded_page(request, access, current)
         if current.slug in orgpages.SLUGS:
             return org_page(request, access, current)
+        if current.slug in sites.SLUGS:
+            return org_page(request, access, current, sites.PAGES, 'sites.html')
         if current.slug in dashboard.SLUGS:
             return org_page(request, access, current, dashboard.PAGES, 'dashboard.html')
         if current.slug in followups.SLUGS:

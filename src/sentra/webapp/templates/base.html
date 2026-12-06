@@ -6,6 +6,7 @@
 <title>{% block title %}Sentra · Wearable explorer{% endblock %}</title>
 <link rel="stylesheet" href="/static/web.css?v={{ version }}">
 <script src="/static/web.js?v={{ version }}" defer></script>
+{% block scripts %}{% endblock %}
 </head>
 <body{% block body_class %}{% endblock %}>
 {% block body %}{% endblock %}
