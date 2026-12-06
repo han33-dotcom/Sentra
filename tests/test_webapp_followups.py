@@ -116,7 +116,7 @@ class FollowUpTests(EmbeddedTestCase):
                                   'Suggest physician review', 'Resolved'])
         positions = [text.index(f'<strong>{title}</strong>') for title in titles]
         self.assertEqual(positions, sorted(positions))
-        self.assertNotIn('lifestyle feedback</strong>', text)
+        self.assertNotIn('lifestyle', text)  # neither a stage nor in the intro
 
     def test_officer_records_a_follow_up(self):
         self.sign_in('officer@a.test')
