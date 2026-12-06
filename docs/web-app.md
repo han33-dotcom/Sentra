@@ -19,6 +19,8 @@ available as the fallback until the parity check in SEN-221 passes; shutting it 
 - Security: host check, HTTPS-only when the origin is HTTPS, same-origin and CSRF-token checks on
   every form post, an 8 KB form limit, a strict Content-Security-Policy (`'self'` only), HSTS,
   `X-Frame-Options: DENY`, `no-store` on every private response, and no API documentation routes.
+  `Referrer-Policy` is `same-origin`: under `no-referrer` Chromium sends `Origin: null` on plain form
+  posts, so the same-origin check would refuse every form (sign-out included). Other sites get no referrer.
 
 ## Database and Storage connection (SEN-214)
 
