@@ -324,7 +324,10 @@ class ParticipantRosterTests(unittest.TestCase):
         compose = (root / 'deploy/lightsail/docker-compose.yml').read_text(encoding='utf-8')
         self.assertIn('SENTRA_WEB_HSE_DB: /var/lib/sentra-hse/hse.sqlite3', compose)
         self.assertIn('- hse-data:/var/lib/sentra-hse', compose)
-        self.assertIn('chown sentra /var/lib/sentra-hse', (root / 'Dockerfile.web').read_text(encoding='utf-8'))
+        dockerfile = (root / 'Dockerfile.web').read_text(encoding='utf-8')
+        self.assertIn('chown sentra /var/lib/sentra-hse', dockerfile)
+        # A literal "\n" inside a RUN line reaches the shell as an extra argument and breaks the build.
+        self.assertNotIn('\\n', dockerfile)
 
 
 class ChartTests(unittest.TestCase):
