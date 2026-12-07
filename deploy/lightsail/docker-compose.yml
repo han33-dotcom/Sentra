@@ -20,6 +20,8 @@ services:
       SENTRA_WEB_PASSWORDS_FILE: /run/secrets/passwords/passwords.json
       # HSE logs and insights (docs/hse-insights.md): a SQLite file on its own volume, kept across deploys.
       SENTRA_WEB_HSE_DB: /var/lib/sentra-hse/hse.sqlite3
+      # Pages show p1..p10 for the stored participant codes (display only; webapp/names.py).
+      SENTRA_WEB_DISPLAY_NAMES: p01=p1,p02=p2,p100=p3,p101=p4,p102=p5,p103=p6,p104=p7,p105=p8,p106=p9,p107=p10
       # Only Caddy can reach this container (no published port), so its forwarded headers are trusted.
       FORWARDED_ALLOW_IPS: '*'
     volumes:
