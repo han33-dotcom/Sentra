@@ -1,0 +1,43 @@
+{% extends "hse_base.html" %}
+{% block title %}Health Data{% endblock %}
+{% block main %}
+<header class="hx-head">
+  <div>
+    <h1>Health Data</h1>
+  </div>
+  <form class="hx-filters" method="get" action="/hse/health">
+    <label>Worker
+      <select name="worker" data-autosubmit>
+        {% for w in workers %}<option value="{{ w.id }}"{% if chosen and w.id == chosen.id %} selected{% endif %}>{{ w.name }} ({{ w.wearable_code }})</option>{% endfor %}
+      </select>
+    </label>
+    <label>Period
+      <select name="days" data-autosubmit><option value="14"{% if days == 14 %} selected{% endif %}>14 days</option><option value="28"{% if days == 28 %} selected{% endif %}>28 days</option></select>
+    </label>
+    <noscript><button class="hx-btn" type="submit">Show</button></noscript>
+  </form>
+</header>
+{% if not data %}
+<section class="hx-card hx-message"><p>No wearable data for this worker yet.</p></section>
+{% else %}
+<section class="hx-strip four">
+  <div class="hx-tile"><span class="hx-word">{{ data.device }}</span><span class="hx-cap">Device</span></div>
+  <div class="hx-tile"><span class="hx-num">{% if usual.sleep_b %}{{ usual.sleep_b // 60 }}h {{ '%02d' % (usual.sleep_b % 60) }}m{% else %}—{% endif %}</span><span class="hx-cap">Usual sleep (28-day median)</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ usual.rhr_b or '—' }}</span><span class="hx-cap">Usual resting HR (bpm)</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ usual.hrv_b or '—' }}</span><span class="hx-cap">Usual HRV (ms)</span></div>
+</section>
+<section class="hx-card hx-table-wrap">
+  <table class="hx-table nowrap">
+    <thead><tr><th>Date</th>{% for key, label, fmt in columns %}<th>{{ label }}</th>{% endfor %}<th>Board signals</th></tr></thead>
+    <tbody>
+    {% for row in data.rows %}
+      <tr><td>{{ row.d }}</td>
+        {% for key, label, fmt in columns %}<td>{{ fmt(row[key]) if row[key] is defined else '—' }}</td>{% endfor %}
+        <td>{% for f in row.f or [] %}<span class="hx-chip c-expiring">{{ flag_label.get(f, f) }}</span> {% endfor %}{% if row.a %}<span class="hx-muted">{{ row.a }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="hx-meta">Days without a reading are left out; empty cells were not returned by the device. Fitbit has no recovery, strain or SpO2 here; WHOOP has no steps or sleeping heart rate.</p>
+</section>
+{% endif %}
+{% endblock %}

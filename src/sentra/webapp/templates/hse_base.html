@@ -1,0 +1,41 @@
+<!doctype html>
+{% from "_logo.html" import mark %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Wellbeing Insights{% endblock %} · Sentra</title>
+<link rel="icon" href="/static/favicon.svg?v={{ version }}" type="image/svg+xml">
+<link rel="stylesheet" href="/static/hse.css?v={{ version }}">
+<script src="/static/hse.js?v={{ version }}" defer></script>
+</head>
+<body class="hx">
+<div class="hx-shell">
+  <nav class="hx-side" aria-label="Sentra">
+    <a class="hx-brand" href="/hse/insights">{{ mark(30, 'light') }}<span>Sentra</span></a>
+    {% for title, href in viewer.main_nav or [] if href == '/p/sites' %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
+    {% for slug, title, href in nav if slug != 'health' %}
+    <a class="hx-nav{% if slug == current %} on{% endif %}" href="{{ href }}"{% if slug == current %} aria-current="page"{% endif %}>{{ title }}</a>
+    {% endfor %}
+    {% for title, href in viewer.main_nav or [] if href != '/p/sites' %}
+    <a class="hx-nav" href="{{ href }}">{{ title }}</a>
+    {% endfor %}
+    {% if viewer.detail_nav or viewer.is_team %}<p class="hx-nav-label">Detail</p>{% endif %}
+    {% for title, href in viewer.detail_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
+    {% if viewer.is_team %}
+    <a class="hx-nav{% if current == 'health' %} on{% endif %}" href="/hse/health"{% if current == 'health' %} aria-current="page"{% endif %}>Health Data</a>
+    {% endif %}
+    <div class="hx-side-foot">
+      <p class="hx-viewer">{{ viewer.label }}</p>
+      {% if viewer.signout %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="hx-link" type="submit">Sign out</button></form>
+      {% endif %}
+    </div>
+  </nav>
+  <main class="hx-main{% block main_class %}{% endblock %}">
+    {% block synthetic %}{% if synthetic %}<p class="hx-synthetic">Synthetic demo data. Every worker, site and reading on these pages is made up.</p>{% endif %}{% endblock %}
+    {% block main %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

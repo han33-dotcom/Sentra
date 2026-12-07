@@ -86,19 +86,18 @@ class BoardTests(EmbeddedTestCase):
                 self.assertEqual(ids(shell.text), set())  # the shell carries captions only
                 self.assertEqual(ids(self.view('wellness-board').text), allowed)
 
-    def test_captions_match_the_streamlit_page(self):
+    def test_no_captions_under_the_title(self):
         self.sign_in('team@example.test')
         text = self.client.get('/p/wellness-board').text
-        self.assertIn('not a medical assessment. Thresholds: v0 — pending medical expert sign-off.', text)
-        self.assertIn('Latest measurement day: ' + board()['data_through'], text)
-        self.assertIn('Board published: 2026-11-07T01:30:00+02:00 · Asia/Beirut', text)
+        for gone in ('Thresholds: v0', 'Latest measurement day', 'Board published', 'calendar days old'):
+            self.assertNotIn(gone, text)
+        self.assertNotIn('class="sub"', self.view('wellness-board').text)
 
     def test_missing_board_dates_are_explicit(self):
         self.sign_in('team@example.test')
         with patch.object(EveryoneReader, '_published_board', return_value={'people': [], 'data_through': None}):
             text = self.client.get('/p/wellness-board').text
         self.assertIn('Measurement dates are unavailable', text)
-        self.assertIn('Board published: Not supplied', text)
 
     def test_read_failure_shows_the_message_and_no_frame(self):
         self.sign_in('team@example.test')
@@ -172,12 +171,6 @@ class ReviewerTests(EmbeddedTestCase):
         EveryoneReader.consents = consents({'p91': ('org-a', 'group_only', False)})
         self.assertIn(embedded.NOBODY, self.client.get('/p/reviewer').text)
 
-    def test_minute_detail_caption_points_officers_to_the_team(self):
-        self.sign_in('officer@a.test')
-        self.assertIn(embedded.DETAIL_ORG, self.client.get('/p/reviewer').text)
-        self.sign_in('team@example.test')
-        self.assertIn(embedded.DETAIL_TEAM, self.client.get('/p/reviewer').text)
-
 
 class ViewDocumentTests(EmbeddedTestCase):
     def test_view_has_its_own_nonce_policy_and_same_origin_framing(self):
@@ -205,14 +198,14 @@ class ViewDocumentTests(EmbeddedTestCase):
                 self.assertEqual(text.count(embedded.FRAME_STYLE), 1)
                 self.assertLess(text.index(embedded.FRAME_STYLE), text.index('<script'))
 
-    def test_only_the_wellness_board_takes_the_navy_colors(self):
-        # #237: the board follows the navy app; it must override its own stylesheet, so it comes after it.
+    def test_only_the_wellness_board_takes_the_app_colors(self):
+        # #237: the board follows the app's look (light since the HSE merge); the override comes after its own stylesheet.
         self.sign_in('team@example.test')
         board = self.view('wellness-board').text
-        self.assertEqual(board.count(embedded.NAVY_BOARD), 1)
-        self.assertLess(board.index('</style>'), board.index(embedded.NAVY_BOARD))
-        self.assertLess(board.index(embedded.NAVY_BOARD), board.index('<script'))
-        self.assertNotIn(embedded.NAVY_BOARD, self.view('reviewer').text)  # Raw data keeps the light design
+        self.assertEqual(board.count(embedded.LIGHT_BOARD), 1)
+        self.assertLess(board.index('</style>'), board.index(embedded.LIGHT_BOARD))
+        self.assertLess(board.index(embedded.LIGHT_BOARD), board.index('<script'))
+        self.assertNotIn(embedded.LIGHT_BOARD, self.view('reviewer').text)  # Raw data keeps the board's own design
 
     def test_shell_keeps_the_strict_policy_and_allows_only_same_origin_frames(self):
         self.sign_in('team@example.test')

@@ -95,7 +95,6 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:4px}
   <div>
     <div class="lbl">Sentra · wearables wellness pilot · internal</div>
     <h1>Wellness Board</h1>
-    <p class="sub">Pseudonymous participants. Each person is compared with their own normal (previous 28 days).</p>
   </div>
   <div class="asof">Data through __SENTRA_ASOF__</div>
 </header>
@@ -103,13 +102,13 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:4px}
 <div id="empty" class="empty" hidden>No processed days are published. Check Data availability for collected records.</div>
 
 <section aria-labelledby="h-today" data-needs-data>
-  <div class="sechead"><div><h2 id="h-today">Latest day</h2><p>Status from the most recent day with data. Arrows compare with that person's own normal.</p></div></div>
+  <div class="sechead"><div><h2 id="h-today">Latest day</h2></div></div>
   <div class="cards" id="cards"></div>
 </section>
 
 <section aria-labelledby="h-tl" data-needs-data>
   <div class="sechead">
-    <div><h2 id="h-tl">Wellness level by day</h2><p>Green: no signals. Amber: one signal. Red: two or more (short sleep, resting HR above own normal, HRV below own normal, sleeping HR above own normal). Hover a day for details.</p></div>
+    <div><h2 id="h-tl">Wellness level by day</h2></div>
     <div class="legend"><span><b style="background:var(--good)"></b>Green</span><span><b style="background:var(--warn)"></b>Amber</span><span><b style="background:var(--crit)"></b>Red</span><span><b class="cell nolevel" style="display:inline-block"></b>Not enough information</span><span><b style="background:var(--none)"></b>No data</span></div>
   </div>
   <div class="panel tl"><div class="tlgrid" id="tl"></div></div>
@@ -133,7 +132,7 @@ footer{color:var(--muted);font-size:13px;display:grid;gap:4px}
 </section>
 
 <section aria-labelledby="h-dev">
-  <div class="sechead"><div><h2 id="h-dev">What each device gives us</h2><p>Standard metrics from both providers, so the same signals work on either brand.</p></div></div>
+  <div class="sechead"><div><h2 id="h-dev">What each device gives us</h2></div></div>
   <div class="panel tbl"><table>
     <thead><tr><th>Data</th><th>Fitbit (Google Health v4)</th><th>WHOOP (v2)</th></tr></thead>
     <tbody>
@@ -219,7 +218,10 @@ DATA.forEach((p,i) => {
 });
 
 /* ---------- timeline ---------- */
-const all = [...new Set(DATA.flatMap(p=>p.days.map(d=>d.d)))].sort();
+// An embedding page may start the timeline and trends later (data-from, #241); cards still count every day.
+const FROM = ((document.documentElement.dataset||{}).from||'').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] || '';
+const every = [...new Set(DATA.flatMap(p=>p.days.map(d=>d.d)))].sort();
+const all = FROM && every.some(d=>d>=FROM) ? every.filter(d=>d>=FROM) : every;
 const start = new Date(all[0]+'T00:00:00Z'), end = new Date(all[all.length-1]+'T00:00:00Z');
 const days = []; for (let t=new Date(start); t<=end; t.setUTCDate(t.getUTCDate()+1)) days.push(t.toISOString().slice(0,10));
 const tl = document.getElementById('tl'), tip = document.getElementById('tip');

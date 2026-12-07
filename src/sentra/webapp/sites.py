@@ -1,0 +1,66 @@
+"""Sites overview (#264): the home page, one simple box per site, before the dashboards.
+
+There is no site field in the data yet, so for now a site is a wearable device: the Fitbit participants form
+one site and the WHOOP participants the other. That keeps 5 people per device at each site, so the group
+charts still work on a site's dashboard. The site names and map positions are demonstration values and the
+page says so. Everything else comes from the published board with the same access decisions as the
+dashboard (`embedded.organization`): headcounts follow the k rule for organization users, and signal counts
+cover only people this user may see individually. A site box opens that site's Wellbeing Insights
+(`/hse/insights?site=<id>`, same site ids) for people who can open them, otherwise its dashboard
+(`/p/dashboard?site=<id>`). The city map was removed at the HSE merge (2026-12-07).
+"""
+from datetime import timedelta
+
+from ..access import K_ANONYMITY
+from ..curated import stamp
+from ..organization import latest_group_day, shown_count
+from .dashboard import DAYS, signals, window
+from .embedded import organization
+from .explorer import beirut_today
+
+SLUGS = ('sites',)
+# id (shared with the HSE sites), display name, device
+SITES = (
+    {'id': 'riverside', 'name': 'Site A', 'device': 'Fitbit'},
+    {'id': 'harbor', 'name': 'Site B', 'device': 'WHOOP'},
+)
+BY_ID = {site['id']: site for site in SITES}
+INTRO = 'Every site you monitor, at a glance. Choose a site to open it.'
+
+
+def site_of(person):
+    return next((s for s in SITES if s['device'] == person.get('device')), None)
+
+
+def sites(data, reader, access, query, refresh=False):
+    """Values for `sites.html`."""
+    group, enrolled, scope, people, catalog = organization(data, reader, access, refresh)
+    latest = latest_group_day(people)
+    today = beirut_today()
+    end = max(latest, today - timedelta(days=1)) if latest else today - timedelta(days=1)
+    shown = sorted((p for p in people if access.can_view_individual(p.get('id'))), key=lambda p: p['id'])
+    recent, _, note = signals(shown, window(end, DAYS), group.get('assessment_version'), latest)
+    flagged = {}
+    for item in recent:
+        flagged[item['id']] = flagged.get(item['id'], 0) + 1
+
+    def count(value):
+        return str(value if access.is_team else shown_count(value))
+
+    cards = []
+    for site in SITES:
+        members = [p for p in people if site_of(p) is site]
+        visible = [p for p in shown if site_of(p) is site]
+        total = sum(flagged.get(p['id'], 0) for p in visible)
+        cards.append({**site, 'people': count(len(members)), 'signals': total,
+                      'href': f"/p/dashboard?site={site['id']}", 'insights': f"/hse/insights?site={site['id']}"})
+    published = stamp(group.get('built_at'))
+    tiles = [{'label': 'Sites', 'value': str(len(SITES))},
+             {'label': 'Participants', 'value': count(len(enrolled))},
+             {'label': 'Recent signals', 'value': str(len(recent)), 'amber': bool(recent)},
+             {'label': 'Data through', 'value': latest.strftime('%d %b %Y') if latest else 'No data yet'}]
+    return {'intro': INTRO, 'tiles': tiles, 'sites': cards, 'k': K_ANONYMITY,
+            'signals_note': note, 'updated': published.strftime('%d %b, %H:%M') if published else None}
+
+
+PAGES = {'sites': sites}

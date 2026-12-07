@@ -1,10 +1,47 @@
 {% extends "base.html" %}
+{% from "_logo.html" import mark, watermark %}
+{% block title %}Sign in · Sentra{% endblock %}
+{% block body_class %} class="signin-page"{% endblock %}
 {% block body %}
-<main class="single">
-  <div class="brand"><span class="mark">s</span><span><span class="wordmark">sentra</span><span class="eyebrow">Wearable explorer</span></span></div>
-  <h1>Your wearable data, together.</h1>
-  <p class="caption">Sentra · private team workspace</p>
-  <p class="info">Sign in with an authorized team Google account to inspect data and prepare downloads.</p>
-  <a class="button primary" href="/login">Sign in with Google</a>
-</main>
+<div class="si">
+  <section class="si-brand" aria-label="Sentra">
+    {{ watermark() }}
+    <div class="si-lockup">{{ mark(44) }}<span class="si-wordmark">sentra</span></div>
+    <div class="si-pitch">
+      <h1>Know who is fit for shift before the first lift.</h1>
+      <p>Readiness signals from the wearables your crew already wears, in one view for your HSE team.</p>
+    </div>
+    <p class="si-note">Wellness and safety signals, never diagnosis. Sentra is not a medical device.</p>
+  </section>
+  <main class="si-panel">
+    <div class="si-form">
+      <div class="si-head">
+        <h2>Sign in</h2>
+        <p>Use the work email your site admin invited.</p>
+      </div>
+      {% if error %}<p class="si-error" role="alert">{{ error }}</p>{% endif %}
+      {% if passwords %}
+      <form method="post" action="/login/password" class="si-fields" data-signing-in>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="si-field">
+          <label for="si-email">Work email</label>
+          <input id="si-email" type="email" name="email" value="{{ email }}" placeholder="name@company.com" autocomplete="username" maxlength="254" required>
+        </div>
+        <div class="si-field">
+          <div class="si-row"><label for="si-password">Password</label><span class="si-hint">Forgot it? Ask your site admin.</span></div>
+          <div class="si-pw">
+            <input id="si-password" type="password" name="password" autocomplete="current-password" maxlength="128" required>
+            <button type="button" class="si-toggle" data-toggle-password="si-password" aria-label="Show password" hidden>Show</button>
+          </div>
+        </div>
+        <button type="submit" class="si-submit">Sign in</button>
+      </form>
+      <div class="si-or" aria-hidden="true"><span></span>OR<span></span></div>
+      <a class="si-google" href="/login">Continue with Google</a>
+      {% else %}
+      <a class="si-submit" href="/login">Continue with Google</a>
+      {% endif %}
+    </div>
+  </main>
+</div>
 {% endblock %}

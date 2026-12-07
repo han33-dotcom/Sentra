@@ -36,3 +36,62 @@ document.querySelectorAll('iframe[data-fit]').forEach(function (frame) {
   if (frame.contentDocument && frame.contentDocument.readyState === 'complete'
       && frame.contentDocument.URL !== 'about:blank') { watchFrame(frame); }
 });
+
+// Sign-in page (#268): Show/Hide for the password (the button stays hidden without script), and
+// "Signing in…" on the button while the form posts.
+document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
+  var input = document.getElementById(button.getAttribute('data-toggle-password'));
+  if (!input) { return; }
+  button.hidden = false;
+  button.addEventListener('click', function () {
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+});
+document.querySelectorAll('form[data-signing-in]').forEach(function (form) {
+  var button = form.querySelector('button[type="submit"]');
+  form.addEventListener('submit', function () { if (button) { button.textContent = 'Signing in…'; } });
+  window.addEventListener('pageshow', function () { if (button) { button.textContent = 'Sign in'; } });
+});
+
+// Follow-up stages (#270): drag a person on the stage board to another stage. The drop posts the same
+// form as the stage buttons on each follow-up (`/p/follow-ups/<id>/stage`), so the server checks it as usual.
+(function () {
+  var board = document.querySelector('[data-stage-board]');
+  var form = document.getElementById('stage-move');
+  if (!board || !form) { return; }
+  var dragged = null;
+  board.addEventListener('dragstart', function (event) {
+    var chip = event.target.closest && event.target.closest('[data-follow-up]');
+    if (!chip) { return; }
+    dragged = chip;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', chip.dataset.followUp);
+    chip.classList.add('dragging');
+  });
+  board.addEventListener('dragend', function () {
+    if (dragged) { dragged.classList.remove('dragging'); }
+    dragged = null;
+    board.querySelectorAll('.drop-here').forEach(function (el) { el.classList.remove('drop-here'); });
+  });
+  function column(event) { return event.target.closest && event.target.closest('[data-stage]'); }
+  board.addEventListener('dragover', function (event) {
+    var target = column(event);
+    if (!dragged || !target || target.contains(dragged)) { return; }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    board.querySelectorAll('.drop-here').forEach(function (el) { if (el !== target) { el.classList.remove('drop-here'); } });
+    target.classList.add('drop-here');
+  });
+  board.addEventListener('drop', function (event) {
+    var target = column(event);
+    if (!dragged || !target || target.contains(dragged)) { return; }
+    event.preventDefault();
+    form.action = '/p/follow-ups/' + encodeURIComponent(dragged.dataset.followUp) + '/stage';
+    form.elements.stage.value = target.dataset.stage;
+    target.querySelector('.nv-stage-people').appendChild(dragged);
+    form.submit();
+  });
+})();

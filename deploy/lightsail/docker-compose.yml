@@ -2,6 +2,8 @@
 # Private settings live only on the instance in /etc/sentra-web (never in the repository):
 #   web.env      SENTRA_WEB_* variables and SENTRA_WEB_DOMAIN (see docs/aws-hosting.md)
 #   viewer.toml  the hosted viewer's secrets TOML; only its [viewer] table is read
+#   passwords/   passwords.json: hashed passwords for email sign-in (#250), written by
+#                sudo python3 /opt/sentra/src/sentra/webapp/passwords.py set EMAIL
 # Collection is not part of this file.
 name: sentra-web
 
@@ -15,10 +17,20 @@ services:
     environment:
       SENTRA_WEB_COMMIT: ${SENTRA_WEB_COMMIT:-unknown}
       SENTRA_WEB_VIEWER_CONFIG: /run/secrets/viewer.toml
+      SENTRA_WEB_PASSWORDS_FILE: /run/secrets/passwords/passwords.json
+      # HSE logs and insights (docs/hse-insights.md): a SQLite file on its own volume, kept across deploys.
+      SENTRA_WEB_HSE_DB: /var/lib/sentra-hse/hse.sqlite3
+      # Pages show p1..p10 for the stored participant codes (display only; webapp/names.py).
+      SENTRA_WEB_DISPLAY_NAMES: p01=p1,p02=p2,p100=p3,p101=p4,p102=p5,p103=p6,p104=p7,p105=p8,p106=p9,p107=p10
+      # Finished synthetic role tests (2026-11-17): their follow-ups stay in the database but are not shown.
+      SENTRA_WEB_HIDDEN_ORGS: synthetic-roles-20261117-a,synthetic-roles-20261117-b
       # Only Caddy can reach this container (no published port), so its forwarded headers are trusted.
       FORWARDED_ALLOW_IPS: '*'
     volumes:
       - /etc/sentra-web/viewer.toml:/run/secrets/viewer.toml:ro
+      # A folder, not the file: passwords.py replaces the file atomically, which a file mount would not see.
+      - /etc/sentra-web/passwords:/run/secrets/passwords:ro
+      - hse-data:/var/lib/sentra-hse
     read_only: true
     tmpfs: [/tmp]
     healthcheck:
@@ -42,5 +54,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  hse-data:      # HSE worker register, logs and insights; kept across deploys
   caddy-data:    # HTTPS certificates; kept across deploys
   caddy-config:

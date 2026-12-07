@@ -12,7 +12,9 @@ COPY pyproject.toml ./
 COPY src ./src
 RUN pip install --no-deps . && pip check
 
-RUN useradd --uid 10001 --create-home sentra
+# The HSE store's volume (compose) mounts at /var/lib/sentra-hse, owned by the app user.
+RUN useradd --uid 10001 --create-home sentra \
+    && mkdir -p /var/lib/sentra-hse && chown sentra /var/lib/sentra-hse
 USER sentra
 EXPOSE 8020
 

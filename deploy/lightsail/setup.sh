@@ -27,6 +27,8 @@ done
 # The app container runs as uid 10001 and reads viewer.toml through a read-only mount;
 # web.env is read by Docker itself (root) and stays root-only.
 chown 10001:10001 "$CONFIG_DIR/viewer.toml"
+# Hashed passwords for email sign-in (#250); empty until the team sets one with passwords.py.
+install -d -m 700 -o 10001 -g 10001 "$CONFIG_DIR/passwords"
 
 install -m 755 "$REPO_DIR/deploy/lightsail/deploy.sh" /usr/local/bin/sentra-web-deploy
 install -m 644 "$REPO_DIR/deploy/lightsail/sentra-web-deploy.service" /etc/systemd/system/

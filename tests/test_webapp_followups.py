@@ -30,6 +30,12 @@ ROWS = [row(1, 'org-a', 'p91'), row(2, 'org-a', 'p92', ended=True), row(3, 'org-
         row(4, 'org-a', None, 'officer@a.test')]
 
 
+
+def create_app_with(data, google, **changes):
+    from sentra.webapp.app import create_app
+    return create_app(settings(team_emails=('team@example.test',), **changes), data=data, google=google)
+
+
 def shown(r):
     return 'resolved' if r['sharing_ended'] else r['status']
 
@@ -66,6 +72,11 @@ class FakeWriter:
         if FakeWriter.fail:
             raise FakeWriter.fail
         FakeWriter.calls.append(('update',) + args)
+
+    def set_stage(self, *args):
+        if FakeWriter.fail:
+            raise FakeWriter.fail
+        FakeWriter.calls.append(('stage',) + args)
 
     def close(self):
         pass
@@ -107,6 +118,18 @@ class FollowUpTests(EmbeddedTestCase):
         self.assertIn('**note 1** &lt;b&gt;x&lt;/b&gt;', text)  # never rendered as markup
         self.assertIn('<body class="navy">', text)
 
+    def test_follow_up_stages_board_lists_the_five_stages_in_order(self):
+        from sentra.webapp.followups import STAGES
+        self.sign_in('officer@a.test')
+        text = self.page()
+        from sentra.follow_ups import STAGE_TITLE
+        titles = [STAGE_TITLE[key] for key, _ in STAGES]
+        self.assertEqual(titles, ['Signal flagged', 'Recheck readings', 'Talk with the person',
+                                  'Suggest physician review', 'Resolved'])
+        positions = [text.index(f'<strong>{title}</strong>') for title in titles]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('lifestyle', text)  # neither a stage nor in the intro
+
     def test_officer_records_a_follow_up(self):
         self.sign_in('officer@a.test')
         response = self.post('/p/follow-ups/record', about='p91', assignee='reviewer@a.test',
@@ -132,6 +155,36 @@ class FollowUpTests(EmbeddedTestCase):
         self.assertEqual(response.headers['location'], '/p/follow-ups?saved=updated')
         self.assertEqual(FakeWriter.calls, [('update', 'officer@a.test', 4, 'ongoing', 'reviewer@a.test', 'Checked in today.')])
 
+    def test_team_drags_or_clicks_a_follow_up_to_another_stage(self):
+        self.sign_in('team@example.test')
+        text = self.page()
+        self.assertIn('data-stage-board', text)
+        self.assertIn('<form id="stage-move" method="post" hidden>', text)
+        movable = re.findall(r'draggable="true" data-follow-up="(\d+)"', text)
+        self.assertTrue(movable)
+        response = self.post(f'/p/follow-ups/{movable[0]}/stage', stage='talk')
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers['location'], f'/p/follow-ups?saved=moved#follow-up-{movable[0]}')
+        self.assertEqual(FakeWriter.calls, [('stage', 'team@example.test', int(movable[0]), 'talk',
+                                             'Moved to Talk with the person.', True)])
+        self.assertEqual(self.post(f'/p/follow-ups/{movable[0]}/stage', stage='later').status_code, 400)
+
+    def test_officer_moves_stages_and_closed_follow_ups_stay_put(self):
+        self.sign_in('officer@a.test')
+        self.post('/p/follow-ups/4/stage', stage='physician', note='Suggested a check-up.')
+        self.assertEqual(FakeWriter.calls, [('stage', 'officer@a.test', 4, 'physician', 'Suggested a check-up.', False)])
+        self.sign_in('team@example.test')
+        self.assertEqual(self.post('/p/follow-ups/2/stage', stage='talk').status_code, 400)  # sharing ended
+
+    def test_stage_follows_events_before_stages_existed(self):
+        from sentra.follow_ups import current_stage
+        self.assertEqual(current_stage({'status': 'open', 'events': [{'status': 'open'}]}), 'flagged')
+        self.assertEqual(current_stage({'status': 'ongoing', 'events': [{'status': 'open'}, {'status': 'ongoing'}]}),
+                         'recheck')
+        self.assertEqual(current_stage({'status': 'ongoing', 'stage': None, 'events': [
+            {'status': 'ongoing', 'stage': 'talk'}, {'status': 'ongoing'}]}), 'talk')  # a status-only update keeps it
+        self.assertEqual(current_stage({'status': 'resolved', 'stage': 'talk', 'events': []}), 'resolved')  # closed
+
     def test_reviewer_updates_only_their_assigned_follow_up_and_records_none(self):
         self.sign_in('reviewer@a.test')
         text = self.page()
@@ -149,14 +202,31 @@ class FollowUpTests(EmbeddedTestCase):
         self.sign_in('team@example.test')
         text = self.page()
         self.assertEqual(len(self.titles(text)), 3)  # p92's follow-up is closed: sharing ended
-        self.assertNotIn('<form method="post" action="/p/follow-ups', text)
-        self.assertIn(followups.TEAM_NOTE, text)
+        self.assertNotIn('action="/p/follow-ups/record"', text)
+        self.assertNotIn('/update"', text)  # status and assignee stay with the organization
+        self.assertNotIn(followups.TEAM_NOTE, text)  # no notes under the title
         resolved = self.page(show='resolved')
         self.assertEqual(self.titles(resolved), ['2 · Participant p92'])
         self.assertIn('Sharing ended', resolved)
         self.assertEqual(self.post('/p/follow-ups/record', about='group', assignee='officer@a.test',
                                    note='No.').status_code, 400)
         self.assertEqual(FakeWriter.calls, [])
+
+    def test_hidden_organizations_are_left_out_everywhere_and_cannot_be_changed(self):
+        self.client = TestClient(create_app_with(self.data, self.google, hidden_orgs=('org-b',)), base_url=ORIGIN)
+        self.sign_in('team@example.test')
+        text = self.page(show='all')
+        self.assertNotIn('3 · Group', ' '.join(self.titles(text)))
+        self.assertEqual(len(self.titles(text)), 3)
+        self.assertEqual(self.post('/p/follow-ups/3/stage', stage='resolved').status_code, 400)
+        self.assertEqual(FakeWriter.calls, [])
+
+    def test_hidden_organizations_setting_reads_ids_only(self):
+        from sentra.webapp.settings import organizations
+        self.assertEqual(organizations(' a-1, b_2 ,a-1,'), ('a-1', 'b_2'))
+        self.assertEqual(organizations(''), ())
+        with self.assertRaises(ValueError):
+            organizations('a b')
 
     def test_each_filter_reads_its_own_page(self):
         self.sign_in('officer@a.test')

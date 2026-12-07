@@ -1,0 +1,20 @@
+{% extends "navy.html" %}
+{% block heading %}Sites overview{% endblock %}
+{% block page %}
+  {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
+  <section class="nv-strip" aria-label="Status">
+    {% for tile in tiles %}<div class="nv-tile"><span>{{ tile.label }}</span><strong{% if tile.amber %} class="st-amber"{% endif %}>{{ tile.value }}</strong></div>
+    {% endfor %}
+  </section>
+  {% if signals_note or updated %}<p class="nv-muted st-sample">{% if signals_note %}{{ signals_note }}{% endif %}{% if updated %} Board updated {{ updated }}.{% endif %}</p>{% endif %}
+
+  <div class="st-list">
+    {% for site in sites %}<a class="st-site" href="{{ site.insights if hse_nav else site.href }}">
+      <strong>{{ site.name }}</strong>
+      <span>{{ site.people }} people · {{ site.device }}</span>
+      <span class="{{ 'st-amber' if site.signals else 'st-ok' }}">{% if site.signals %}{{ site.signals }} recent signal{{ 's' if site.signals != 1 }}{% else %}No recent signals{% endif %}</span>
+      <em>{{ 'Open Wellbeing Insights' if hse_nav else 'Open dashboard' }} →</em>
+    </a>{% endfor %}
+  </div>
+  {% endif %}
+{% endblock %}

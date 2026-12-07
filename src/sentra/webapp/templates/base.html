@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Sentra · Wearable explorer{% endblock %}</title>
+<link rel="icon" href="/static/favicon.svg?v={{ version }}" type="image/svg+xml">
 <link rel="stylesheet" href="/static/web.css?v={{ version }}">
 <script src="/static/web.js?v={{ version }}" defer></script>
+{% block scripts %}{% endblock %}
 </head>
 <body{% block body_class %}{% endblock %}>
 {% block body %}{% endblock %}

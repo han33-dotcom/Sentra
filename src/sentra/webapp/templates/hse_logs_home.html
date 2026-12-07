@@ -1,0 +1,19 @@
+{% extends "hse_base.html" %}
+{% block title %}HSE Logs{% endblock %}
+{% block main %}
+<header class="hx-head">
+  <div>
+    <h1>HSE Logs</h1>
+  </div>
+</header>
+<div class="hx-logbox-grid">
+  {% for slug, l in logs.items() %}{% set n, last = counts[slug] %}
+  <a class="hx-card hx-logbox" href="/hse/logs?log={{ slug }}">
+    <strong>{{ l.title }}</strong>
+    <span>{{ about[slug] }}</span>
+    <span class="hx-logbox-count">{{ n }} {{ 'record' if n == 1 else 'records' }}{% if last %} · latest {{ last|nice_date }}{% endif %}</span>
+    <em>Open →</em>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

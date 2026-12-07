@@ -40,5 +40,14 @@ class FollowUpWriter:
     def open(self, actor, org_id, participant_id, assignee, note):
         return self._call('select org.open_follow_up(%s,%s,%s,%s,%s)', (actor, org_id, participant_id, assignee, note))
 
+    def open_by_team(self, actor, org_id, participant_id, assignee, note):
+        """A Sentra team operator's one-click follow-up from Wellbeing Insights (migration 021)."""
+        return self._call('select org.open_follow_up_by_team(%s,%s,%s,%s,%s)',
+                          (actor, org_id, participant_id, assignee, note))
+
     def update(self, actor, follow_up_id, status, assignee, note):
         self._call('select org.update_follow_up(%s,%s,%s,%s,%s)', (actor, follow_up_id, status, assignee, note))
+
+    def set_stage(self, actor, follow_up_id, stage, note, by_team):
+        """Move a follow-up to one of the five stages (migration 022); the assignee does not change."""
+        self._call('select org.set_follow_up_stage(%s,%s,%s,%s,%s)', (actor, follow_up_id, stage, note, by_team))

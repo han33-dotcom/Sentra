@@ -1,0 +1,133 @@
+{% extends "hse_base.html" %}
+{% block main_class %} fit{% endblock %}
+{% block synthetic %}{% endblock %}
+{% block main %}
+{% set s = result.summary %}
+{% set shown = result.cards[:4] %}{% set rest = result.cards[4:] %}
+<header class="hx-head compact">
+  <div>
+    <p class="hx-eyebrow">{{ day.strftime('%A %d %B %Y') }}{% if result.data_through %} · data to {{ result.data_through|nice_date }}{% endif %}{% if synthetic %} <span class="hx-tag">Synthetic demo data</span>{% endif %}</p>
+    <h1>Wellbeing Insights</h1>
+  </div>
+  <form class="hx-filters" method="get" action="/hse/insights">
+    <label>Site
+      <select name="site" data-autosubmit>
+        {% for st in sites %}<option value="{{ st.id }}"{% if st.id == site %} selected{% endif %}>{{ st.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Date <input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}" data-autosubmit></label>
+    <noscript><button class="hx-btn" type="submit">Show</button></noscript>
+  </form>
+</header>
+
+<div class="hx-board">
+  <section class="hx-today" aria-label="Insights for today">
+    {% if not shown %}
+    <div class="hx-card hx-empty">
+      <h2>Nobody needs attention right now</h2>
+      <p>Everyone with enough data is in line with their own normal, and no HSE records raise a concern for this date.</p>
+    </div>
+    {% endif %}
+    <div class="hx-cards n{{ shown|length }}">
+    {% for c in shown %}
+      <article class="hx-card hx-insight" id="insight-{{ c.id }}">
+        <header class="hx-insight-head">
+          <span class="hx-avatar" aria-hidden="true">{{ c.name|initials }}</span>
+          <div class="hx-who">
+            <h2><a href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">{{ c.name }}</a></h2>
+            <p>{{ c.trade }}{% if c.subcontractor %} · {{ c.subcontractor }}{% endif %}</p>
+          </div>
+          <div class="hx-status">
+            <span class="hx-badge b-{{ c.priority }}"><i class="hx-dot d-{{ c.priority }}" aria-hidden="true"></i>{{ priority_label[c.priority] }}</span>
+            {% if c.spark %}<span class="hx-spark" title="Last 14 days against their own normal (amber: below)">{{ spark(c.spark)|safe }}</span>{% endif %}
+          </div>
+        </header>
+        <p class="hx-sentence">{{ c.sentence }}</p>
+        <ul class="hx-reasons">{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+        <p class="hx-action"><strong>{{ c.action_label }}</strong> {{ c.action_detail }}</p>
+        <footer class="hx-insight-foot">
+          {% if c.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ c.follow_up.status }}" aria-hidden="true"></i>{{ c.follow_up.label or follow_label[c.follow_up.status] }}{% if c.follow_up.assignee %} · {{ c.follow_up.assignee }}{% endif %}</span>
+          {% else %}<span class="hx-follow none">No follow-up yet</span>{% endif %}
+          {% if c.follow_add %}<form class="hx-follow-add" method="post" action="/hse/insights/follow-up"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="code" value="{{ c.code }}"><input type="hidden" name="note" value="{{ c.follow_note }}"><button class="hx-btn small primary" type="submit">Follow up</button></form>
+          {% elif c.follow_href %}<a class="hx-btn small{% if not c.follow_up %} primary{% endif %}" href="{{ c.follow_href }}">{{ 'View follow-up' if c.follow_up else 'Follow up' }}</a>
+          {% else %}<span class="hx-btn small" aria-disabled="true" title="Follow-ups are recorded on the Follow-ups page of the Sentra app.">Follow up</span>{% endif %}
+        </footer>
+        {% if c.source == 'model' %}<p class="hx-src">Wording drafted by AI from the reasons above.</p>{% endif %}
+      </article>
+    {% endfor %}
+    </div>
+    {% if rest %}
+    <div class="hx-card hx-also">
+      <h2>Also keep an eye on</h2>
+      <ul>
+      {% for c in rest %}
+        <li title="{{ c.reasons|join('; ') }}"><i class="hx-dot d-{{ c.priority }}" aria-hidden="true"></i><a href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">{{ c.name }}</a><span>{{ c.sentence }}</span><em>{{ c.action_label }}</em></li>
+      {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% if shown|length <= 2 %}{# one row of cards leaves room; with two rows the cards carry the reasons #}
+    <section class="hx-card hx-signals" aria-label="Recent signals">
+      <h2>Recent signals <span>last 7 days</span></h2>
+      {% if signals %}
+      <div class="hx-signal-grid">
+      {% for person in signals %}
+        <article class="hx-signal-box">
+          <header><i class="hx-dot d-below_normal" aria-hidden="true"></i><a href="/hse/workers/{{ person.worker_id }}?date={{ day.isoformat() }}">{{ person.name }}</a>
+            <span>{{ person.days|length }} day{{ 's' if person.days|length != 1 }}</span></header>
+          <ul>
+          {% for sd in person.days[:3] %}
+            <li><time datetime="{{ sd.d }}">{{ sd.d|nice_date }}</time><span>{% for f in sd.flags %}<b class="hx-chip c-expiring">{{ signal_label.get(f, f) }}</b>{% endfor %}</span></li>
+          {% endfor %}
+          </ul>
+          {% if person.days|length > 3 %}<p class="hx-key">{% set more = person.days|length - 3 %}{{ more }} earlier day{{ 's' if more != 1 }}: open {{ person.name }} to see them.</p>{% endif %}
+          <footer class="hx-signal-foot">
+            {% if person.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ person.follow_up.status }}" aria-hidden="true"></i>{{ person.follow_up.label or follow_label[person.follow_up.status] }}{% if person.follow_up.assignee %} · {{ person.follow_up.assignee }}{% endif %}</span>
+            {% else %}<span class="hx-follow none">No follow-up yet</span>{% endif %}
+            {% if person.follow_add %}<form class="hx-follow-add" method="post" action="/hse/insights/follow-up"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="code" value="{{ person.code }}"><input type="hidden" name="note" value="{{ person.follow_note }}"><button class="hx-btn small primary" type="submit">Follow up</button></form>
+            {% elif person.follow_href %}<a class="hx-btn small{% if not person.follow_up %} primary{% endif %}" href="{{ person.follow_href }}">{{ 'View follow-up' if person.follow_up else 'Follow up' }}</a>
+            {% endif %}
+          </footer>
+        </article>
+      {% endfor %}
+      </div>
+      {% else %}
+      <p class="hx-key">No signals at this site in the last 7 days.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </section>
+
+  <aside class="hx-rail" aria-label="Site overview">
+    <section class="hx-card hx-panel">
+      <h2>Today at {{ (sites|selectattr('id', 'equalto', site)|first).name }}</h2>
+      <div class="hx-ringrow">
+        {{ ring|safe }}
+        <ul class="hx-legend">
+          {% for key, label, css in ring_parts %}<li><i class="sw {{ css }}" aria-hidden="true"></i>{{ label }}<b>{{ s[key] }}</b></li>{% endfor %}
+        </ul>
+      </div>
+      <div class="hx-stats">
+        <div><b>{{ s.high_risk_today }}</b><span>High-risk tasks today</span></div>
+        <div><b>{{ s.long_hours }}</b><span>Long hours this week</span></div>
+        <div><b>{{ s.following }}</b><span>Follow-ups in progress</span></div>
+      </div>
+    </section>
+    <section class="hx-card hx-panel">
+      <h2>Below their normal, last 14 days</h2>
+      {{ trend|safe }}
+      <p class="hx-key"><i class="sw bar-all" aria-hidden="true"></i>Had wearable data <i class="sw bar-below" aria-hidden="true"></i>Below their own normal</p>
+    </section>
+    <section class="hx-card hx-panel hx-roster">
+      <h2>Everyone at this site</h2>
+      <ul>
+      {% for st in result.statuses|sort(attribute='worker.name') %}
+        {% set word = priority_label[st.priority] if st.priority else state_label[st.wellbeing.state] %}
+        <li><a href="/hse/workers/{{ st.worker.id }}?date={{ day.isoformat() }}" title="{{ st.worker.name }}: {{ word }}"><i class="hx-dot d-{{ st.priority or st.wellbeing.state }}" aria-hidden="true"></i>{{ st.worker.name.split(' ')[0] }}<span class="hx-sr"> · {{ word }}</span></a></li>
+      {% endfor %}
+      </ul>
+      {% if result.more %}<p class="hx-key">{{ result.more }} more with a lower priority: hover a name to see why.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

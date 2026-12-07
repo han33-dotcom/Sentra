@@ -16,8 +16,7 @@ from ..viewer_data import BEIRUT
 from .embedded import organization
 
 SLUGS = ('reports',)
-INTRO = ("Wellness information for authorized colleagues, compared with each person's own pattern; not a medical "
-         'assessment or diagnosis. A report follows the same access rules as the other pages.')
+INTRO = 'Wellness information, not a medical assessment or diagnosis.'  # shown as the page footnote
 RECALL = 'Downloads cannot be recalled. Share only with authorized colleagues; recipients delete copies within 30 days.'
 KINDS = {'md': ('.md', 'text/markdown; charset=utf-8'), 'pdf': ('.pdf', 'application/pdf')}
 
@@ -56,19 +55,75 @@ def report(data, reader, access, query, refresh=False):
     return value, offered, (days, demo, include), name
 
 
+OPEN_SECTIONS = 2  # the preview opens Participation and Group summary; the rest start collapsed
+# "How to read this" for each section of the on-page preview (HSE merge): plain words for a manager with no
+# medical background. Wellness wording only; it explains the report's own terms and adds no figures.
+READ = {
+    'Participation': ('Enrolled: people signed up. Connected: people whose wearable account is linked.',
+                      'Recently contributing: people whose wearable sent data in the last few days. Assessable: '
+                      'people with enough recent days to be compared with their own usual pattern.'),
+    'Group summary': ('One typical value for the whole group. "Median" means the middle value: half the people '
+                      'are above it and half below, so one unusual person does not move it.',
+                      'Contributors is how many people it is based on. Small groups are not shown, to protect privacy.'),
+    'Group trends': ("How the group's typical value moved over the period: its lowest and highest day.",
+                     'Days with too few people are left out rather than guessed.'),
+    'Individuals': ("Usual (own baseline) is that person's typical level over the previous four weeks. The "
+                    'report compares each person only with themselves, never with other people.',
+                    '"Typical difference" is how far this period sat from their usual. "Rule checked / met" counts '
+                    'the days that could be checked and the days a wellness signal appeared.'),
+    'Follow-ups': ('How many follow-up conversations are open, ongoing or resolved. The notes themselves are '
+                   'kept out of reports.',),
+    'Limitations': ('What the data cannot tell you. Missing days stay missing; nothing is filled in.',),
+}
+
+
+def sections(items):
+    """(header, sections): the report's blocks before its first section, then one section per 'h2' heading.
+
+    Only the on-page preview is grouped this way, to keep it short; the downloads keep the full layout."""
+    header, grouped = [], []
+    for block in items:
+        if block[0] == 'h2':
+            grouped.append({'title': block[1], 'blocks': [], 'open': len(grouped) < OPEN_SECTIONS,
+                            'read': READ.get(block[1], ())})
+        elif grouped:
+            grouped[-1]['blocks'].append(block)
+        else:
+            header.append(block)
+    return header, grouped
+
+
 def reports(data, reader, access, query, refresh=False):
     """Values for `reports.html`."""
     value, offered, (days, demo, include), name = report(data, reader, access, query, refresh)
+    header, grouped = sections(blocks(value))
     return {'intro': INTRO, 'recall': RECALL, 'periods': PERIODS, 'days': days, 'demo': demo, 'offered': offered,
-            'include': include, 'blocks': blocks(value), 'name': name}
+            'include': include, 'header': header, 'sections': grouped, 'name': name}
 
 
-def download(data, reader, access, form, kind):
-    """(payload, file name, media type) for the report the form describes, rebuilt now."""
+def download(data, reader, access, form, kind, rename=None):
+    """(payload, file name, media type) for the report the form describes, rebuilt now; `rename` shows the
+    participant codes in its text by display name, as on the page (names.py)."""
     value, _, _, name = report(data, reader, access, form)
+    if rename:
+        value = renamed(value, rename)
     suffix, mime = KINDS[kind]
     payload = markdown(value).encode('utf-8') if kind == 'md' else pdf(value)
     return payload, name + suffix, mime
+
+
+
+def renamed(value, rename):
+    """`value` with every text renamed; keys and other values unchanged."""
+    if isinstance(value, str):
+        return rename(value)
+    if isinstance(value, dict):
+        return {k: renamed(v, rename) for k, v in value.items()}
+    if isinstance(value, tuple) and hasattr(value, '_fields'):
+        return type(value)(*(renamed(v, rename) for v in value))
+    if isinstance(value, (list, tuple)):
+        return type(value)(renamed(v, rename) for v in value)
+    return value
 
 
 PAGES = {'reports': reports}

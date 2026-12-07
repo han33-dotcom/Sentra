@@ -2,9 +2,20 @@
 {% block page %}
 {% if notice %}<p class="info" role="status">{{ notice }}</p>
 {% else %}
-{% if intro %}<p class="nv-intro">{{ intro }}</p>{% endif %}
 {% if saved %}<p class="nv-ok" role="status">{{ saved }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if stages %}
+<section class="nv-card" aria-labelledby="stages">
+  <div class="nv-head"><h2 id="stages">Follow-up stages</h2><span>Wellness support, not medical care</span></div>
+  <ol class="nv-stages" data-stage-board>
+    {% for s in stages %}<li data-stage="{{ s.key }}"><span class="nv-step">{{ loop.index }}</span><strong>{{ s.title }}</strong>
+      <span class="nv-stage-people">{% for i in s.members %}<a href="#follow-up-{{ i.id }}"{% if i.can_stage %} draggable="true" data-follow-up="{{ i.id }}" title="Drag to another stage"{% endif %}>{{ i.who }}</a>{% endfor %}</span>
+      {% if not s.members %}<p>{{ s.text }}</p>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <form id="stage-move" method="post" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="stage"></form>
+</section>
+{% endif %}
 {% if filters %}
 
 {% if recorder %}
@@ -30,7 +41,7 @@
     <button type="submit" class="button primary">Record follow-up</button>
   </form>
 </section>
-{% elif role_note %}<p class="caption">{{ role_note }}</p>{% endif %}
+{% endif %}
 
 <nav class="nv-filter" aria-label="Show">
   {% for key, label in filters.items() %}<a href="/p/follow-ups?show={{ key }}"{% if key == show %} aria-current="true" class="on"{% endif %}>{{ label }}</a>{% endfor %}
@@ -38,17 +49,23 @@
 
 {% if not items %}<p class="info" role="status">No follow-ups to show.</p>{% endif %}
 {% for item in items %}
-<article class="nv-card nv-follow">
+<article class="nv-card nv-follow" id="follow-up-{{ item.id }}">
   <h3>Follow-up {{ item.id }} · {{ item.about }} <span class="nv-pill status-{{ item.status }}">{{ item.status|title }}</span></h3>
   {% if item.closed_reason %}<p class="caption">{{ item.closed_reason }}</p>{% endif %}
   <p class="caption">Assigned to {{ item.assignee }} · updated {{ item.updated }}{% if item.org %} · {{ item.org }}{% endif %}</p>
   <p class="nv-note">{{ item.note }}</p>
+  <div class="nv-stage-track" aria-label="Stage">
+    {% for s in stages %}{% set here = s.key == item.stage %}
+    {% if item.can_stage and not here %}<form method="post" action="/p/follow-ups/{{ item.id }}/stage"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" name="stage" value="{{ s.key }}" class="nv-stage-step">{{ s.title }}</button></form>
+    {% else %}<span class="nv-stage-step{% if here %} on{% endif %}"{% if here %} aria-current="step"{% endif %}>{{ s.title }}</span>{% endif %}
+    {% endfor %}
+  </div>
   <details>
     <summary>History</summary>
     {% if item.partial %}<p class="caption">{{ item.partial }}</p>{% endif %}
     <div class="nv-scroll"><table class="nv-table">
       <thead><tr><th scope="col">Recorded</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Assigned to</th><th scope="col">Note</th></tr></thead>
-      <tbody>{% for e in item.events %}<tr><td>{{ e.at }}</td><td>{{ e.by }}</td><td>{{ e.status }}</td><td>{{ e.assignee }}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for e in item.events %}<tr><td>{{ e.at }}</td><td>{{ e.by }}</td><td>{{ stage_title[e.stage] if e.stage else e.status }}</td><td>{{ e.assignee }}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
     </table></div>
   </details>
   {% if item.editable %}

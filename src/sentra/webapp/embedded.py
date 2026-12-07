@@ -13,9 +13,9 @@ and leave suppressed below k (`sentra.reviewer.live`).
 from datetime import date
 import secrets
 
-from ..curated import stamp
-from ..organization import team_scope
-from ..processing.board import render as render_board
+from ..access import K_ANONYMITY
+from ..organization import is_number, team_scope, valid_days
+from ..processing.board import FIELDS, render as render_board
 from ..reviewer.live import payload, render as render_reviewer
 from ..viewer_data import civil_day
 from .explorer import beirut_today, freshness
@@ -26,9 +26,6 @@ FONTS = 'https://fonts.googleapis.com'
 FONT_FILES = 'https://fonts.gstatic.com'
 NOBODY = ('No participant with published days has shared individual details with you. Group figures still appear '
           'when enough people contribute.')
-DETAIL_TEAM = ('Minute-level detail loads on request: open Sleep or Daily activity, choose the person and day, '
-               'then Load selected data.')
-DETAIL_ORG = 'Minute-level detail stays with Sentra team operators.'
 
 
 def view_policy(nonce, slug):
@@ -51,20 +48,50 @@ def fit_frame(page):
     return page.replace('<style>', FRAME_STYLE + '<style>', 1)
 
 
-# The Wellness board sits in the navy app (#237), so it takes the app's colors. The board reads every color,
+# The Wellness board sits in the main app (#237), so it takes the app's light look. The board reads every color,
 # its charts included, from these variables; `:root:root:root` outranks its own light and dark themes. Only
-# colors change: the statuses keep their meaning (green, amber, red) and nothing else in the board moves.
-NAVY_BOARD = ('<style>:root:root:root{--bg:#0b1230;--surface:#131c45;--ink:#eef1ff;--muted:#9aa4c9;'
-              '--line:rgba(129,140,248,.22);--soft:rgba(129,140,248,.12);--none:#1c2448;'
-              '--good:#3fd69a;--warn:#f6b74c;--crit:#f77b7b;color-scheme:dark}'
-              'html,body{background:var(--bg)}</style>')
+# look changes (colours, font, card corners, no coloured card borders): the statuses keep their meaning (green, amber, red)
+# and nothing in the board moves.
+LIGHT_BOARD = ('<style>:root:root:root{--bg:#f5f5f7;--surface:#fff;--ink:#1d1d1f;--muted:#6e6e73;'
+               '--line:#e5e5ea;--soft:#f2f2f7;--none:#e8e8ed;--good:#34c759;--warn:#ff9f0a;--crit:#ff3b30;'
+               '--body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;'
+               '--display:var(--body);color-scheme:light}'
+               'html,body{background:var(--bg);-webkit-font-smoothing:antialiased}'
+               '.card,.panel{border:0;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06)}'
+               '.asof,.seg,.chip{border-radius:999px}h1{font-weight:700;letter-spacing:-.02em}</style>')
 
 
-def navy(page):
-    """Add NAVY_BOARD just after the board's own stylesheet, so it wins."""
+def light(page):
+    """Add LIGHT_BOARD just after the board's own stylesheet, so it wins: the app's light look, no coloured borders."""
     if '</style>' not in page:
         raise ValueError('embedded page must have a stylesheet')
-    return page.replace('</style>', '</style>' + NAVY_BOARD, 1)
+    return page.replace('</style>', '</style>' + LIGHT_BOARD, 1)
+
+
+READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
+
+
+def collecting_since(people, days=None):
+    """The first day on which at least K_ANONYMITY people have any processed reading (#241), or None.
+
+    Grids and trends start there instead of showing weeks before most people joined. Only the view
+    starts later: no reading is dropped, filled in or changed, and earlier days stay on the Raw data pages.
+    With `days`, only those days are considered."""
+    counts = {}
+    for person in people:
+        for day in valid_days(person):
+            if (days is None or day['d'] in days) and any(is_number(day.get(k)) for k in READINGS):
+                counts[day['d']] = counts.get(day['d'], 0) + 1
+    return min((d for d, n in counts.items() if n >= K_ANONYMITY), default=None)
+
+
+def from_day(page, day):
+    """Tell the board to start its timeline and trends at `day` (an ISO date it reads from `data-from`)."""
+    if day is None:
+        return page
+    if '<html lang="en">' not in page:
+        raise ValueError('embedded page must start with <html lang="en">')
+    return page.replace('<html lang="en">', f'<html lang="en" data-from="{date.fromisoformat(day).isoformat()}">', 1)
 
 
 def with_nonce(page, nonce):
@@ -78,14 +105,11 @@ def board(data, reader, access, refresh=False):
     """`wellness_board`: the published board with only people this user may see individually, and its captions."""
     shown = data.board(reader, access, refresh=refresh)
     latest = civil_day(shown.get('data_through'))
-    published = stamp(shown.get('built_at'))
-    return shown, {
-        'captions': ["Wellness indicators against each person's own recent pattern; not a medical assessment. "
-                     f'Thresholds: {shown.get("thresholds_status") or "v0 — pending medical expert sign-off"}.'],
-        'freshness': freshness(date.fromisoformat(latest) if latest else None, beirut_today()),
-        'after': ['Board published: ' + (published.isoformat() + ' · Asia/Beirut' if published else 'Not supplied')
-                  + '. Publication time is separate from measurement dates. Reloading checks the published board.'],
-    }
+    since = collecting_since(shown.get('people') or ())
+    # No captions under the title (user request, 2026-12-07); only a missing or future measurement date is said.
+    _, notice = freshness(date.fromisoformat(latest) if latest else None, beirut_today())
+    routine = notice is not None and latest is not None and notice[0] == 'info'  # merely days old: the board says so
+    return shown, {'since': since, 'alert': None if notice is None or routine else notice}
 
 
 def organization(data, reader, access, refresh=False):
@@ -117,14 +141,17 @@ def reviewer(data, reader, access, refresh=False):
     value = payload(board=group, people=people, group_people=group_people,
                     contributors=access.group_contributors(scope),
                     catalog=[r for r in catalog if r['participant_id'] in shown], today=beirut_today(), viewer=viewer)
-    return value, {'info': None if people else NOBODY, 'after': [DETAIL_TEAM if access.is_team else DETAIL_ORG]}
+    return value, {'info': None if people else NOBODY}
 
 
-def document(slug, data, reader, access):
-    """(html, policy) for `/p/<slug>/view`."""
+def document(slug, data, reader, access, shown_name=None):
+    """(html, policy) for `/p/<slug>/view`; `shown_name(code)` gives the board's display name (names.py)."""
     nonce = secrets.token_urlsafe(18)
     if slug == 'wellness-board':
-        page = navy(render_board(board(data, reader, access)[0]))
+        shown, values = board(data, reader, access)
+        if shown_name:  # the board draws `name` (its ids stay the stored codes)
+            shown = {**shown, 'people': [{**p, 'name': shown_name(p.get('name'))} for p in shown.get('people') or ()]}
+        page = light(from_day(render_board(shown), values['since']))
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])
     return with_nonce(fit_frame(page), nonce), view_policy(nonce, slug)

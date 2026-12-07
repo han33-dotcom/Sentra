@@ -19,6 +19,8 @@ available as the fallback until the parity check in SEN-221 passes; shutting it 
 - Security: host check, HTTPS-only when the origin is HTTPS, same-origin and CSRF-token checks on
   every form post, an 8 KB form limit, a strict Content-Security-Policy (`'self'` only), HSTS,
   `X-Frame-Options: DENY`, `no-store` on every private response, and no API documentation routes.
+  `Referrer-Policy` is `same-origin`: under `no-referrer` Chromium sends `Origin: null` on plain form
+  posts, so the same-origin check would refuse every form (sign-out included). Other sites get no referrer.
 
 ## Database and Storage connection (SEN-214)
 
@@ -108,6 +110,23 @@ values, personal baselines and the publishable end date are the Streamlit ones.
   ticks for the person's usual value, one colour per device, empty days left empty.
 - "Reload overview/profiles/trends" downloads the published board again and re-reads the catalog.
 
+## Sites overview (SEN-264)
+
+**Sites** (`webapp/sites.py`, `templates/sites.html`) is the home page, shown right after sign-in: the
+status tiles, then one simple box per site with its name, number of people and recent signals. A box opens
+that site's Wellbeing Insights, `/hse/insights?site=<id>` (the HSE sites use the same ids), for people who
+can open them and when the HSE store is set up; otherwise it opens the dashboard for that site,
+`/p/dashboard?site=<id>`, which shows only that site's people, connections, group charts and signals
+("← All sites" returns). The city map was removed at the HSE merge (2026-12-07); no script runs on the page.
+
+There is no site field in the data yet, so a site is a wearable device for now: **Site A** is the
+Fitbit group and **Site B** the WHOOP group. That keeps 5 people per device at each site, so the group
+charts still work. The names are demonstration values in `sites.SITES`, and the page says so; nothing is
+written to the database. Headcounts follow the k rule for organization users, and signal counts cover only
+people the user may see individually.
+
+To go back to the dashboard as the home page, revert the SEN-264 pull request.
+
 ## Main dashboard (SEN-232)
 
 Signing in opens **Dashboard**, a navy page for the 7 December demo (`webapp/dashboard.py`,
@@ -115,8 +134,8 @@ Signing in opens **Dashboard**, a navy page for the 7 December demo (`webapp/das
 medical advisor's consultation notes; the other pages stay reachable through **All pages**.
 
 - **Status strip:** latest measurement day, board publication time, participants, and connected
-  participants per device. Organization users see small connection counts as `<k`. After two days without
-  new processed data the page says so.
+  participants per device. Organization users see small connection counts as `<k`. The Data through tile shows how recent the data is; there is no separate
+  staleness banner.
 - **Data collected:** one row per individually visible participant code (no names) and one cell per day for
   the last 30 days. A cell is filled when the board has any processed reading that day; missing days stay
   empty. Group-only participants never appear as rows.
@@ -124,10 +143,22 @@ medical advisor's consultation notes; the other pages stay reachable through **A
   daily medians per device (Fitbit and WHOOP are never pooled), with the median of contributors' own usual
   level as grey ticks. A device-day with fewer than k contributors is left out, and a device that never
   reaches k is not drawn. The value axis fits the data instead of starting at zero.
-- **Worth a look:** the board's own signals (`f`) in the last 7 days for individually visible people, with
-  the reading and usual value, marked provisional, followed by the response path (recheck and talk, sleep and
-  lifestyle feedback, suggest a physician review). Signals from a board under older rules are not shown. The
-  page computes no new rule and changes no threshold.
+  Heart rate during sleep is the one exception: it needs 4 contributors per device and day instead of k
+  (team decision, 2026-12-06). It comes only from Fitbit minute heart rate, which 4 of the 5 Fitbit
+  participants provide (one account has returned no minute heart rate since 9 Oct), and WHOOP does not
+  provide it. The card and the footer say so; every other group figure keeps k.
+  Each card has an **Expand** link (`/p/dashboard?expand=<measure>&days=14`) that draws the same group
+  chart large over the last 14 or 30 days ending on the dashboard's last day, with the same k rule; any
+  other period falls back to 14 days. The expanded view starts with **What this measures**: two plain-language lines per
+  measure for managers (what the reading is and why a change from someone's usual can matter), in wellness
+  wording with no reference ranges or medical claims (`dashboard.EXPLAIN`).
+- **Recent signals** (shown first, right under the status strip): the board's own signals (`f`) on the
+  latest two days with data (the latest measurement day and the day before, so a board running a day behind
+  still shows its newest signals) for individually visible people, with the reading and usual value, marked
+  provisional, followed by the response path (recheck and talk, suggest a
+  physician review). Older signals in the page window stay in a collapsed "Earlier signals" archive at the
+  end of the page. Signals from a board under older rules are not shown. The page computes no new rule and
+  changes no threshold.
 
 Blood pressure and ECG/rhythm, which the advisor listed as priorities, are not collected and are not shown.
 
@@ -150,8 +181,12 @@ ongoing, Resolved, All) is its own read. Writes post to `/p/follow-ups/record` a
 `/p/follow-ups/<id>/update`: the session token is checked, access is resolved again, and the write goes
 through the follow-up role (`FollowUpWriter`, migration 010), which re-checks every rule. The role's user and
 password come from the `[followups]` table of the same viewer settings file; without it the page says
-recording is not configured. Notes are plain text. Each "Worth a look" line on the dashboard links to
+recording is not configured. Notes are plain text. Each signal line on the dashboard links to
 Follow-ups with that person preselected.
+
+The page opens with a **Follow-up stages** board: Signal flagged → Recheck readings → Talk with the person →
+Suggest physician review → Resolved, each with one line on what it means. It is display only; stored
+follow-ups keep the database statuses (open, ongoing, resolved) until a stage field is added.
 
 ## Reports (SEN-220)
 
@@ -165,12 +200,54 @@ the report is rebuilt from the current access decision, so a withdrawal applies 
 people the user may see individually are offered or included. The Docker image installs `reportlab` and
 `pillow` for the PDF.
 
+The page is kept short: one **Create a report** card holds the period and people (as pill toggles), the
+demonstration copy under "More options", and the downloads (PDF, or Markdown). The preview groups the report
+by section in collapsible blocks; Participation and Group summary start open, the others closed. Only the
+page is grouped; the downloaded files keep the full layout.
+
 ## Navy Wellness board (SEN-237)
 
 Inside the navy app the Wellness board takes the app's colors: `embedded.NAVY_BOARD` is added after the
 board's own stylesheet and overrides its color variables, which the cards, day grid, charts and tables all
 read. Only colors change; the statuses keep their meaning. `board/board.html`, the Streamlit viewer and the
 Reviewer keep their own design.
+
+## Views fitted to the days with data (SEN-241)
+
+The dashboard's grid and group trends, and the Wellness board's day-by-day view and trends in the web app,
+start on the first day on which at least k people have processed readings (`embedded.collecting_since`), and
+never show fewer than 14 days on the dashboard. A caption says so and points to Raw data for earlier days. The board
+reads the start from `data-from` on its `<html>` element; without it (Streamlit) it is unchanged, and its cards
+still count every day. Group trend points on consecutive days are joined by lines; a missing day breaks the
+line. No reading is dropped, filled in or changed.
+
+## Email and password sign-in (SEN-250)
+
+Registered emails can sign in with a password as well as with Google. The password only proves who is signing
+in; access is then resolved exactly as after Google sign-in, so an email that is not on the team list or an
+active organization account is refused even with a correct password.
+
+Safeguards:
+- Passwords are set only by the team on the instance; there is no self sign-up or reset link.
+- Only salted scrypt hashes are stored, in `/etc/sentra-web/passwords/passwords.json` (folder 700, file 600,
+  owned by the container user), mounted read-only. Nothing is in the repository, the image or the database.
+- Five failed attempts in 15 minutes lock that email and that client address for 15 minutes.
+- The error message is the same for an unknown email, a wrong password and a refused account, and unknown
+  emails take as long to check as known ones.
+- The form carries a session token and must come from the Sentra address; sessions end after 8 hours as before.
+
+Setting passwords (in the Lightsail browser terminal):
+
+```text
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py set someone@example.org          # prints a new password once
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py set someone@example.org --type   # type your own (12+ characters)
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py remove someone@example.org
+sudo python3 /opt/sentra/src/sentra/webapp/passwords.py list
+```
+
+Send a printed password to the person privately (not in a shared channel). Changes apply at the next
+attempt, without a restart. Removing someone's access still means removing them from the team list or their
+organization account; removing the password only turns off this way in.
 
 ## Settings
 
@@ -184,6 +261,8 @@ All settings are environment variables; nothing secret is committed. See `.env.e
 | `SENTRA_WEB_TEAM_EMAILS` | Comma-separated team operator emails (up to 20), the same list as the Streamlit `allowed_emails`. |
 | `SENTRA_WEB_COMMIT` | Optional deployed commit, shown by `/health`. |
 | `SENTRA_WEB_VIEWER_CONFIG` | Path inside the container to the viewer secrets TOML. Docker Compose mounts `SENTRA_WEB_VIEWER_CONFIG_FILE` there read-only. |
+| `SENTRA_WEB_PASSWORDS_FILE` | Optional path inside the container to the hashed-password file for email sign-in (#250). Unset: only Google sign-in is offered. |
+| `SENTRA_WEB_DISPLAY_NAMES` | Optional `code=name` list (`p01=p1,p100=p3`). Pages, the board and report downloads show the name in place of the stored code; form values, links, page scripts, raw-data CSVs and the database keep the stored code. Set in `deploy/lightsail/docker-compose.yml`. Unset: stored codes are shown. |
 
 ## Run locally
 

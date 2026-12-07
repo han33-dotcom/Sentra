@@ -10,6 +10,7 @@ class Page:
 
 
 PAGES = (
+    Page('sites', 'Sites', 264),
     Page('dashboard', 'Dashboard', 232),
     Page('daily-activity', 'Daily activity', 216),
     Page('sleep', 'Sleep', 216),
@@ -25,6 +26,7 @@ PAGES = (
 )
 BY_SLUG = {page.slug: page for page in PAGES}
 # The navy app's own pages (#234); every other page is under "Raw data", in the original layout.
-MAIN = tuple(BY_SLUG[slug] for slug in ('dashboard', 'wellness-board', 'follow-ups', 'reports'))
+MAIN = tuple(BY_SLUG[slug] for slug in ('sites', 'dashboard', 'wellness-board', 'follow-ups', 'reports'))
 RAW = tuple(page for page in PAGES if page not in MAIN)
-HOME = PAGES[0]  # the navy demo dashboard (#232); Streamlit opened on Daily activity
+DETAIL = ('reports',)  # main pages listed under Detail in the menu, with Health Data and Raw data
+HOME = PAGES[0]  # the Sites overview (#264), then the navy dashboard (#232); Streamlit opened on Daily activity

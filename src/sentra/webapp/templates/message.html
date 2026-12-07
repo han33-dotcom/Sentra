@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_logo.html" import mark %}
+{% block body_class %} class="signin-page"{% endblock %}
 {% block body %}
-<main class="single">
-  <div class="brand"><span class="mark">s</span><span><span class="wordmark">sentra</span><span class="eyebrow">Wearable explorer</span></span></div>
-  <p class="error" role="alert">{{ message }}</p>
-  <a class="button" href="/">Back to sign-in</a>
+<main class="si-message">
+  <div class="si-lockup">{{ mark(44) }}<span class="si-wordmark">sentra</span></div>
+  <p class="si-error" role="alert">{{ message }}</p>
+  <a class="si-google" href="/">Back to sign-in</a>
 </main>
 {% endblock %}
