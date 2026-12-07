@@ -24,7 +24,6 @@
     {% for title, href in viewer.detail_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% if viewer.is_team %}
     <a class="hx-nav{% if current == 'health' %} on{% endif %}" href="/hse/health"{% if current == 'health' %} aria-current="page"{% endif %}>Health Data</a>
-    {% for title, href in viewer.raw_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% endif %}
     <div class="hx-side-foot">
       <p class="hx-viewer">{{ viewer.label }}</p>

@@ -450,8 +450,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         return {'email': access.email, 'is_team': access.is_team, 'can_edit': True, 'csrf': request.session['csrf'],
                 'label': 'Team view' if access.is_team else f'{access.org_id} · {access.role}', 'home': '/p/sites',
                 'signout': True, 'access': access, 'main_nav': [(p.title, f'/p/{p.slug}') for p in MAIN if p.slug not in DETAIL],
-                'detail_nav': [(p.title, f'/p/{p.slug}') for p in MAIN if p.slug in DETAIL],
-                'raw_nav': [('Raw data', f'/p/{RAW[0].slug}')]}, None
+                'detail_nav': [(p.title, f'/p/{p.slug}') for p in MAIN if p.slug in DETAIL]}, None
 
     def hse_board(request, viewer):
         if demo_board is not None:

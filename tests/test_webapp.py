@@ -14,7 +14,7 @@ CONSENTS = [{'participant_id': 'p91', 'org_id': 'org-a', 'sharing': 'individual'
              'withdrawn': False, 'membership_open': True}]
 PAGES = ('Sites', 'Dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Wellness board', 'Reviewer',
          'Organization overview', 'Profiles', 'Trends', 'Follow-ups', 'Reports')
-MAIN_NAV = ('Sites', 'Dashboard', 'Wellness board', 'Follow-ups', 'Reports', 'Raw data')  # the navy app (#234)
+MAIN_NAV = ('Sites', 'Dashboard', 'Wellness board', 'Follow-ups', 'Reports')  # the navy app (#234); no Raw data link
 RAW_NAV = ('← Main dashboard', 'Daily activity', 'Sleep', 'Workouts', 'Data availability', 'Reviewer',
            'Organization overview', 'Profiles', 'Trends')
 
