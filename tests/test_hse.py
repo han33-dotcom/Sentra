@@ -1,0 +1,392 @@
+"""HSE logs + wellbeing insights (docs/hse-insights.md). Synthetic workers and readings only."""
+from datetime import date, timedelta
+import io
+import re
+import tempfile
+import unittest
+import zipfile
+
+from sentra.hse import demo, engine
+from sentra.hse.explain import Explainer, acceptable, template
+from sentra.hse.imports import parse, read_table
+from sentra.hse.logs import LOGS, template_csv, validate
+from sentra.hse.rules import certificate, combine, evaluate, fitness_on, hours_context
+from sentra.hse.store import Store
+from sentra.hse.wellbeing import assess, day_score, series
+
+TODAY = date(2026, 12, 7)
+
+
+def person(days, *, base=True, start=TODAY - timedelta(days=1), **latest):
+    """`days` board rows ending on `start`, normal unless overridden; the last rows take `latest` values."""
+    rows = []
+    for back in range(days - 1, -1, -1):
+        row = {'d': (start - timedelta(days=back)).isoformat(), 'sleep_z': 0.1, 'rhr_z': 0.0, 'hrv_z': -0.1}
+        if base:
+            row.update(sleep_b=420, rhr_b=58.0, hrv_b=45.0)
+        rows.append(row)
+    return {'id': 'd99', 'device': 'Fitbit', 'days': rows}
+
+
+def decline(p, nights, **values):
+    for row in p['days'][-nights:]:
+        row.update(values or {'sleep_z': -2.2, 'rhr_z': 1.8, 'hrv_z': -1.6})
+    return p
+
+
+def empty_logs(**changes):
+    logs = {'shifts': [], 'tasks': [], 'trainings': [], 'incidents': [], 'fitness': []}
+    logs.update(changes)
+    return logs
+
+
+def shifts(days, start='07:00', end='16:00'):
+    return [{'date': (TODAY - timedelta(days=b)).isoformat(), 'start': start, 'end': end} for b in range(days)]
+
+
+def task(kind='confined_space', risk='high', day=TODAY):
+    return {'date': day.isoformat(), 'task_type': kind, 'risk_level': risk}
+
+
+class BaselineTests(unittest.TestCase):
+    def test_day_score_is_against_own_normal_and_board_flags_count(self):
+        self.assertEqual(day_score({'sleep_z': -1.5, 'rhr_z': 1.5, 'hrv_z': -1.5}), (-1.5, True))
+        score, below = day_score({'sleep_z': 0.2, 'rhr_z': 0.1, 'hrv_z': 0.0, 'f': ['short_sleep']})
+        self.assertTrue(below)
+        self.assertEqual(day_score({}), (None, False))  # no reading: no score, never "below"
+
+    def test_extreme_values_are_clipped(self):
+        self.assertEqual(day_score({'sleep_z': -40})[0], -3.0)
+
+    def test_too_little_data_is_still_learning(self):
+        self.assertEqual(assess(person(5), TODAY)['state'], 'learning')
+        self.assertEqual(assess(person(20, base=False), TODAY)['state'], 'learning')
+        self.assertEqual(assess(person(20), TODAY)['state'], 'doing_well')
+
+    def test_streak_and_plain_phrases(self):
+        result = assess(decline(person(20), 3), TODAY)
+        self.assertEqual((result['state'], result['streak']), ('below_normal', 3))
+        self.assertEqual(result['phrases'], ['sleeping less than usual and recovery lower than their normal for 3 nights'])
+        only_sleep = assess(decline(person(20), 2, sleep_z=-2.0), TODAY)
+        self.assertEqual(only_sleep['phrases'], ['sleeping less than usual for 2 nights'])
+
+    def test_a_long_gap_stops_the_streak_and_old_data_is_not_recent(self):
+        p = decline(person(20), 5)
+        two_missing = {'days': p['days'][:-3] + p['days'][-1:]}  # 2 nights missing: allowed (max_gap_days)
+        self.assertEqual(assess(two_missing, TODAY)['streak'], 3)
+        three_missing = {'days': p['days'][:-4] + p['days'][-1:]}  # 3 nights missing: the streak stops
+        self.assertEqual(assess(three_missing, TODAY)['streak'], 1)
+        stale = person(20, start=TODAY - timedelta(days=6))
+        self.assertEqual(assess(stale, TODAY)['state'], 'no_recent_data')
+        self.assertEqual(assess(None, TODAY)['state'], 'no_device')
+
+    def test_series_marks_missing_days_empty(self):
+        p = person(10)
+        del p['days'][-2]
+        points = series(p, TODAY, 7)
+        self.assertEqual(len(points), 7)
+        self.assertIsNone(points[-1]['score'])  # today: data arrives the night after
+        self.assertIsNone(points[-3]['score'])
+
+
+class RuleTests(unittest.TestCase):
+    def below(self, nights=3):
+        return assess(decline(person(20), nights), TODAY)
+
+    def rules(self, wellbeing, **logs):
+        factors, _ = evaluate(wellbeing, empty_logs(**logs), TODAY)
+        return {f['rule']: f for f in factors}
+
+    def test_decline_and_high_risk_task_is_high(self):
+        fired = self.rules(self.below(), tasks=[task()], trainings=[{'training_type': 'confined_space', 'expiry': '2027-06-01'}])
+        self.assertEqual(fired['decline_high_risk']['priority'], 'high')
+        self.assertEqual(combine(list(fired.values()), self.below())['priority'], 'high')
+
+    def test_high_risk_task_alone_with_valid_certificate_fires_nothing(self):
+        well = assess(person(20), TODAY)
+        self.assertEqual(self.rules(well, tasks=[task()], trainings=[{'training_type': 'confined_space', 'expiry': '2027-06-01'}]), {})
+
+    def test_decline_with_long_hours_or_many_days_is_medium(self):
+        fired = self.rules(self.below(3), shifts=shifts(8))  # 8 days in a row, 9 h a day
+        self.assertEqual(fired['decline_long_hours']['priority'], 'medium')
+        self.assertNotIn('decline_long_hours', self.rules(self.below(2), shifts=shifts(8)))  # streak too short
+
+    def test_decline_after_incident_is_medium(self):
+        incident = {'date': (TODAY - timedelta(days=3)).isoformat(), 'incident_type': 'near_miss', 'severity': 'low'}
+        fired = self.rules(self.below(2), incidents=[incident])
+        self.assertEqual(fired['decline_after_incident']['phrase'], 'near miss 3 days ago')
+        old = {**incident, 'date': (TODAY - timedelta(days=30)).isoformat()}
+        self.assertNotIn('decline_after_incident', self.rules(self.below(2), incidents=[old]))
+
+    def test_certificates_on_high_risk_tasks(self):
+        well = assess(person(20), TODAY)
+        self.assertEqual(self.rules(well, tasks=[task('lifting')])['expired_cert_high_risk']['detail']['state'], 'missing')
+        expired = [{'training_type': 'lifting', 'expiry': '2026-12-01'}]
+        self.assertEqual(self.rules(well, tasks=[task('lifting')], trainings=expired)['expired_cert_high_risk']['priority'], 'high')
+        soon = [{'training_type': 'lifting', 'expiry': '2026-12-15'}]
+        self.assertEqual(self.rules(well, tasks=[task('lifting')], trainings=soon)['expiring_cert_high_risk']['priority'], 'low')
+        self.assertEqual(self.rules(well, tasks=[task('lifting', risk='medium')]), {})  # not high risk: no check
+
+    def test_restricted_on_high_risk_task_is_high(self):
+        well = assess(person(20), TODAY)
+        status = [{'id': 1, 'date': '2026-11-01', 'status': 'fit'}, {'id': 2, 'date': '2026-12-05', 'status': 'restricted'}]
+        fired = self.rules(well, tasks=[task('general', 'high')], fitness=status)
+        self.assertEqual(fired['unfit_high_risk']['priority'], 'high')
+        self.assertEqual(fitness_on(status, date(2026, 12, 1)), 'fit')
+
+    def test_long_hours_alone_is_low_and_decline_alone_needs_two_days(self):
+        self.assertEqual(self.rules(assess(person(20), TODAY), shifts=shifts(6, '06:00', '16:00'))['long_hours']['priority'], 'low')
+        self.assertEqual(self.rules(self.below(1)), {})
+        self.assertEqual(self.rules(self.below(2))['decline_only']['priority'], 'low')
+
+    def test_hours_and_certificates(self):
+        night = [{'date': TODAY.isoformat(), 'start': '22:00', 'end': '06:00'}]
+        self.assertEqual(hours_context(night, TODAY)['hours_week'], 8)
+        gap = shifts(3) + [{'date': (TODAY - timedelta(days=5)).isoformat(), 'start': '07:00', 'end': '16:00'}]
+        self.assertEqual(hours_context(gap, TODAY)['consecutive_days'], 3)
+        self.assertEqual(certificate([], 'hot_work', TODAY), ('missing', None))
+
+    def test_factors_keep_what_triggered_them_and_no_identifiers(self):
+        fired = self.rules(self.below(), tasks=[task()])
+        item = combine(list(fired.values()), self.below())
+        for factor in item['factors']:
+            self.assertTrue({'rule', 'priority', 'phrase', 'detail'} <= set(factor))
+        text = ' '.join(item['features'])
+        self.assertNotRegex(text, r'd99|bpm|\d{4}-\d{2}-\d{2}')
+
+
+class ExplainTests(unittest.TestCase):
+    def item(self):
+        wellbeing = assess(decline(person(20), 3), TODAY)
+        factors, _ = evaluate(wellbeing, empty_logs(tasks=[task()]), TODAY)
+        return combine(factors, wellbeing)
+
+    def test_template_gives_sentence_reasons_and_action(self):
+        text = template(self.item())
+        self.assertIn('{name}', text['sentence'])
+        self.assertTrue(2 <= len(text['reasons']) <= 3)
+        self.assertEqual(text['action'], 'reassign')  # 3 nights below normal on a high-risk task
+        self.assertTrue(acceptable(text))
+
+    def test_model_answer_is_checked_and_falls_back(self):
+        good = {'sentence': '{name} slept less than usual and has confined space work today.',
+                'reasons': ['Sleeping less than usual', 'Confined space task today'], 'action': 'pair_up',
+                'action_detail': 'Pair them with an experienced colleague.'}
+        store = Store(tempfile.mktemp(suffix='.sqlite3'))
+        calls = []
+        explainer = Explainer(store, enabled=True, ask=lambda item: calls.append(item) or good)
+        self.assertEqual(explainer(self.item())['source'], 'model')
+        self.assertEqual(explainer(self.item())['source'], 'model')
+        self.assertEqual(len(calls), 1)  # cached per feature set
+        for bad in ({**good, 'sentence': '{name} may have a sleep disorder.'}, {**good, 'action': 'see a doctor'},
+                    {**good, 'reasons': ['one']}, {**good, 'sentence': 'No placeholder.'}, None):
+            self.assertEqual(Explainer(None, enabled=True, ask=lambda item, bad=bad: bad)(self.item())['source'], 'template')
+
+        def broken(item):
+            raise TimeoutError
+        self.assertEqual(Explainer(None, enabled=True, ask=broken)(self.item())['source'], 'template')
+        self.assertEqual(Explainer(None, enabled=False, ask=broken)(self.item())['source'], 'template')
+
+    def test_only_derived_phrases_reach_the_model(self):
+        seen = []
+        Explainer(None, enabled=True, ask=lambda item: seen.append(item) or None)(self.item())
+        self.assertEqual(set(seen[0]) >= {'priority', 'features'}, True)
+        self.assertNotIn('worker', str(seen[0]).lower())
+
+
+def xlsx(rows):
+    """A minimal .xlsx with inline strings and numbers, as Excel writes them."""
+    def cell(ref, value):
+        if isinstance(value, (int, float)):
+            return f'<c r="{ref}"><v>{value}</v></c>'
+        return f'<c r="{ref}" t="inlineStr"><is><t>{value}</t></is></c>'
+    body = ''.join(f'<row r="{i + 1}">' + ''.join(cell(f'{chr(65 + j)}{i + 1}', v) for j, v in enumerate(row)) + '</row>'
+                   for i, row in enumerate(rows))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as book:
+        book.writestr('xl/worksheets/sheet1.xml', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                      f'<sheetData>{body}</sheetData></worksheet>')
+    return out.getvalue()
+
+
+class LogTests(unittest.TestCase):
+    sites, badges = {'riverside'}, {'RV-1'}
+
+    def test_form_validation(self):
+        clean, errors = validate(LOGS['shifts'], {'badge_id': 'RV-1', 'date': '07/12/2026', 'start': '7:00', 'end': '17:30'},
+                                 sites=self.sites, badges=self.badges)
+        self.assertEqual(errors, {})
+        self.assertEqual((clean['date'], clean['start'], clean['overtime_hours']), ('2026-12-07', '07:00', None))
+        _, errors = validate(LOGS['fitness'], {'badge_id': 'RV-9', 'date': 'soon', 'status': 'asthma'}, sites=self.sites, badges=self.badges)
+        self.assertEqual(set(errors), {'badge_id', 'date', 'status'})
+        clean, _ = validate(LOGS['fitness'], {'badge_id': 'RV-1', 'date': '2026-12-01', 'status': 'Fit with restrictions'},
+                            sites=self.sites, badges=self.badges)
+        self.assertEqual(clean['status'], 'restricted')
+
+    def test_fitness_has_no_medical_field(self):
+        self.assertEqual([f.key for f in LOGS['fitness'].fields], ['badge_id', 'date', 'status'])
+        self.assertEqual(LOGS['fitness'].fields[2].choices, ('fit', 'restricted', 'unfit'))
+
+    def test_csv_import_reports_every_row_problem(self):
+        payload = ('badge_id,date,task_type,risk_level\nRV-1,2026-12-07,confined space,high\n'
+                   'RV-2,2026-12-07,work_at_height,high\nRV-1,yesterday,juggling,extreme\n').encode()
+        clean, errors = parse(LOGS['tasks'], read_table('tasks.csv', payload), sites=self.sites, badges=self.badges)
+        self.assertEqual(len(clean), 1)
+        self.assertEqual([(r, c) for r, c, _ in errors], [(3, 'badge_id'), (4, 'date'), (4, 'task_type'), (4, 'risk_level')])
+        _, errors = parse(LOGS['tasks'], [['badge_id', 'date']], sites=self.sites, badges=self.badges)
+        self.assertIn('Missing column', errors[0][2])
+
+    def test_template_round_trips_and_excel_is_read(self):
+        rows = read_table('t.csv', template_csv(LOGS['workers']))
+        _, errors = parse(LOGS['workers'], rows, sites={'riverside'}, badges=set())
+        self.assertEqual(errors, [])
+        book = xlsx([['badge_id', 'date', 'start', 'end'], ['RV-1', 46363, 0.25, '16:30']])
+        clean, errors = parse(LOGS['shifts'], read_table('s.xlsx', book), sites=self.sites, badges=self.badges)
+        self.assertEqual(errors, [])
+        self.assertEqual((clean[0]['date'], clean[0]['start']), ('2026-12-07', '06:00'))
+
+    def test_duplicate_badges_in_one_file_are_refused(self):
+        rows = [['badge_id', 'name', 'trade', 'site'], ['RV-5', 'A', 'B', 'riverside'], ['RV-5', 'C', 'D', 'riverside']]
+        _, errors = parse(LOGS['workers'], rows, sites={'riverside'}, badges=set())
+        self.assertEqual(errors[0][:2], (3, 'badge_id'))
+
+
+class DemoScenarioTests(unittest.TestCase):
+    """The seeded scenarios produce the intended insights through the real pipeline steps."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.store = Store(tempfile.mktemp(suffix='.sqlite3'))
+        demo.seed(cls.store, TODAY)
+        cls.board = demo.synthetic_board(TODAY)
+        cls.results = {site: engine.build(cls.store, cls.board, site, TODAY, Explainer(cls.store, enabled=False))
+                       for site, _ in demo.SITES}
+
+    def rules_for(self, name):
+        for result in self.results.values():
+            for status in result['statuses']:
+                if status['worker']['name'] == name:
+                    cards = [c for c in result['cards'] if c['name'] == name]
+                    return status, {f['rule'] for c in cards for f in c['factors']}
+
+    def test_board_uses_only_fields_each_device_returns(self):
+        devices = {p['id']: p['device'] for p in self.board['people']}
+        for p in self.board['people']:
+            keys = {k for d in p['days'] for k in d}
+            if devices[p['id']] == 'WHOOP':
+                self.assertFalse(keys & {'steps', 'sleep_hr', 'wear'})
+            else:
+                self.assertFalse(keys & {'rec', 'strain', 'spo2'})
+        self.assertTrue(all(p['id'].startswith('d') for p in self.board['people']))  # never real participant codes
+
+    def test_scenarios(self):
+        expected = {'Sam Haddad': 'decline_high_risk', 'Rami Khoury': 'decline_high_risk', 'Joseph Nassar': 'decline_long_hours',
+                    'Ali Mansour': 'decline_after_incident', 'Karim Saad': 'expired_cert_high_risk',
+                    'Fadi Azar': 'unfit_high_risk', 'Bassam Issa': 'decline_after_incident', 'Nour Atallah': 'decline_only',
+                    'Ziad Hajj': 'expiring_cert_high_risk'}
+        for name, rule in expected.items():
+            with self.subTest(name=name):
+                self.assertIn(rule, self.rules_for(name)[1])
+        self.assertEqual(self.rules_for('Omar Ghanem')[0]['wellbeing']['state'], 'learning')
+        self.assertEqual(self.rules_for('Walid Chehab')[0]['wellbeing']['state'], 'no_recent_data')
+        self.assertEqual(self.rules_for('Hadi Salem')[0]['wellbeing']['state'], 'no_device')
+        self.assertEqual(self.rules_for('Tony Daher'), (self.rules_for('Tony Daher')[0], set()))
+
+    def test_short_ranked_list(self):
+        for result in self.results.values():
+            self.assertLessEqual(len(result['cards']), 7)
+            order = [{'high': 0, 'medium': 1, 'low': 2}[c['priority']] for c in result['cards']]
+            self.assertEqual(order, sorted(order))
+
+    def test_feedback_is_stored_for_tuning(self):
+        card = self.results['riverside']['cards'][0]
+        self.store.feedback(card['id'], 'useful', 'manager@example.test')
+        self.assertEqual(self.store.verdicts([card['id']]), {card['id']: 'useful'})
+        self.assertEqual(self.store.feedback_summary()[card['factors'][0]['rule']]['useful'], 1)
+
+
+class DemoPagesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from fastapi.testclient import TestClient
+        from sentra.hse.serve import create_demo_app
+        cls.client = TestClient(create_demo_app(tempfile.mktemp(suffix='.sqlite3'), today=TODAY))
+
+    def csrf(self, html):
+        return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+    def test_insights_page_shows_insights_not_data(self):
+        page = self.client.get('/hse/insights?site=riverside')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Wellbeing Insights', page.text)
+        self.assertIn('Synthetic demo data', page.text)
+        self.assertNotRegex(page.text, r'bpm|HRV|\bms\b|Resting HR|z-score')
+
+    def test_worker_page_has_the_overlay_and_no_raw_numbers(self):
+        page = self.client.get('/hse/workers/1')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Wellbeing compared with their normal', page.text)
+        self.assertIn('ev-task', page.text)
+        self.assertNotRegex(page.text, r'bpm|HRV|Resting HR')
+
+    def test_health_data_holds_the_raw_readings(self):
+        page = self.client.get('/hse/health?worker=1')
+        self.assertIn('Resting HR (bpm)', page.text)
+
+    def test_feedback_and_import(self):
+        page = self.client.get('/hse/insights?site=riverside')
+        token = self.csrf(page.text)
+        insight = re.search(r'/hse/insights/(\d+)/feedback', page.text).group(1)
+        sent = self.client.post(f'/hse/insights/{insight}/feedback', data={'csrf': token, 'verdict': 'action_taken'},
+                                follow_redirects=False)
+        self.assertEqual(sent.status_code, 303)
+        refused = self.client.post(f'/hse/insights/{insight}/feedback', data={'csrf': 'wrong', 'verdict': 'useful'})
+        self.assertEqual(refused.status_code, 403)
+        bad = b'badge_id,date,incident_type,severity,description\nNOPE,2026-12-01,near_miss,low,x\n'
+        page = self.client.post('/hse/logs/incidents/import', data={'csrf': token}, files={'file': ('i.csv', bad, 'text/csv')})
+        self.assertEqual(page.status_code, 400)
+        self.assertIn('Nothing was imported', page.text)
+        good = b'badge_id,date,incident_type,severity,description\nRV-1001,2026-12-01,near_miss,low,Tripped on cable\n'
+        done = self.client.post('/hse/logs/incidents/import', data={'csrf': token}, files={'file': ('i.csv', good, 'text/csv')},
+                                follow_redirects=False)
+        self.assertEqual(done.headers['location'], '/hse/logs?log=incidents&imported=1')
+        self.assertEqual(self.client.get('/hse/logs/shifts/template.csv').status_code, 200)
+
+
+class MainAppTests(unittest.TestCase):
+    """In the signed-in app the HSE pages follow the same sign-in; Health Data and real HSE logs are team-only."""
+
+    def setUp(self):
+        from fastapi.testclient import TestClient
+        from sentra.webapp.app import create_app
+        from tests.test_webapp import FakeGoogle, settings, ORIGIN, USERS, CONSENTS
+        from unittest.mock import Mock
+        self.google = FakeGoogle()
+        self.store = Store(tempfile.mktemp(suffix='.sqlite3'))
+        demo.seed(self.store, TODAY)
+        app = create_app(settings(), org_rows=Mock(return_value=(USERS, CONSENTS)), google=self.google,
+                         hse_store=self.store, hse_demo=False)
+        self.client = TestClient(app, base_url=ORIGIN)
+
+    def sign_in(self, address):
+        import time
+        self.google.next_claims = dict(email=address, email_verified=True, iss='https://accounts.google.com', exp=time.time() + 3600)
+        self.client.get('/login', follow_redirects=False)
+        self.client.get('/auth/callback', follow_redirects=False)
+
+    def test_signed_out_and_officer_are_refused(self):
+        self.assertEqual(self.client.get('/hse/insights', follow_redirects=False).status_code, 303)
+        self.sign_in('officer@a.test')
+        self.assertEqual(self.client.get('/hse/insights').status_code, 403)
+
+    def test_team_sees_insights_and_navy_menu_links_them(self):
+        self.sign_in('team@example.test')
+        page = self.client.get('/hse/insights?site=riverside')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Riverside Plant', page.text)
+        self.assertNotIn('Synthetic demo data', page.text)
+        self.assertIn('href="/hse/insights"', self.client.get('/p/sites').text)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -9,6 +9,7 @@
     <p class="nv-viewer">{{ viewer }}</p>
     {% for item in main_pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
     {% endfor %}
+    <a class="nav-item insights" href="/hse/insights">Wellbeing Insights</a>
     <a class="nav-item raw" href="/p/{{ raw_pages[0].slug }}">Raw data</a>
     <form method="post" action="/logout" class="nv-signout">
       <input type="hidden" name="csrf" value="{{ csrf }}">

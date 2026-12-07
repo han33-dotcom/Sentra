@@ -9,6 +9,7 @@ Organization overview, Profiles and Trends (#218) in `orgpages.py`; the main das
 Registered emails can also sign in with a password (#250, `passwords.py`); access is resolved the same way.
 `app.state.data` is the viewer database/Storage connection (#214), or None without SENTRA_WEB_VIEWER_CONFIG.
 """
+import os
 from pathlib import Path
 import secrets
 from urllib.parse import parse_qs, urlencode
@@ -23,7 +24,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
-from . import dashboard, embedded, explorer, followups, orgpages, passwords, reportpage, sites
+from . import dashboard, embedded, explorer, followups, hse, orgpages, passwords, reportpage, sites
 from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -31,6 +32,7 @@ from .settings import WebSettings, load_settings
 HERE = Path(__file__).resolve().parent
 SESSION_SECONDS = 8 * 3600  # one working shift; the signed cookie is refused after this
 MAX_FORM_BYTES = 8192
+IMPORT_BYTES = 2 * 1024 * 1024 + 16384  # HSE spreadsheet import: the file limit plus the form around it
 UNAVAILABLE = 'The viewer is temporarily unavailable. Please try again later.'
 WRONG = 'That email and password did not match an authorized account.'
 LOCKED = 'Too many attempts. Please wait 15 minutes, or sign in with Google.'
@@ -54,7 +56,8 @@ def google_client(settings):
     return oauth.google
 
 
-def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None, data=None):
+def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None, data=None, hse_store=None,
+               hse_demo=None):
     settings = settings or load_settings()
     if data is None and settings.viewer_config:
         data = WebData.from_file(settings.viewer_config, settings.team_emails)
@@ -423,6 +426,31 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         request.session.clear()
         return RedirectResponse('/', status_code=303)
 
+    # Wellbeing Insights, HSE Logs and Health Data (docs/hse-insights.md). HSE records are not tied to an
+    # organization yet, so the pages are for team operators; with synthetic demo data officers may open them too.
+    store, demo_board = hse_setup(hse_store, hse_demo)
+
+    def hse_gate(request):
+        access, refused = decide(request)
+        if refused:
+            return None, refused
+        if not (access.is_team or (demo_board is not None and access.role == 'officer')):
+            return None, message(request, 'Wellbeing Insights are for Sentra team operators for now.', 403)
+        return {'email': access.email, 'is_team': access.is_team, 'can_edit': True, 'csrf': request.session['csrf'],
+                'label': 'Team view' if access.is_team else f'{access.org_id} · {access.role}', 'home': '/p/sites',
+                'signout': True, 'access': access}, None
+
+    def hse_board(request, viewer):
+        if demo_board is not None:
+            return demo_board
+        if data is None:
+            return {'people': []}
+        with data.reader(viewer['access']) as reader:
+            return data.board(reader, viewer['access'])
+
+    hse.register(app, templates, gate=hse_gate, board=hse_board, store=store, explainer=hse_explainer(store),
+                 today=explorer.beirut_today, synthetic=demo_board is not None)
+
     app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
 
     # Added after the routes and before the boundary, so the boundary wraps the session layer.
@@ -438,7 +466,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
                 response = JSONResponse({'message': 'Use the Sentra viewer address.'}, status_code=400)
             elif request.method not in ('GET', 'HEAD') and request.headers.get('origin') != settings.origin:
                 response = JSONResponse({'message': 'Please submit from the Sentra page.'}, status_code=403)
-            elif request.method not in ('GET', 'HEAD') and not await small_body(request):
+            elif request.method not in ('GET', 'HEAD') and not await small_body(
+                    request, IMPORT_BYTES if request.url.path.endswith('/import') and request.url.path.startswith('/hse/') else MAX_FORM_BYTES):
                 response = JSONResponse({'message': 'Request is too large.'}, status_code=413)
             else:
                 response = await call_next(request)
@@ -466,11 +495,31 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     return app
 
 
-async def small_body(request):
+def hse_setup(store=None, demo=None):
+    """(HSE store or None, synthetic board or None) from SENTRA_WEB_HSE_DB and SENTRA_WEB_HSE_DEMO."""
+    from ..hse.store import Store
+    demo = os.environ.get('SENTRA_WEB_HSE_DEMO') == '1' if demo is None else demo
+    if store is None and os.environ.get('SENTRA_WEB_HSE_DB'):
+        store = Store(os.environ['SENTRA_WEB_HSE_DB'])
+    if store is None or not demo:
+        return store, None
+    from ..hse import demo as hse_demo  # pandas, as the processing layer; only for synthetic demo data
+    today = explorer.beirut_today()
+    if not store.workers():
+        hse_demo.seed(store, today)
+    return store, hse_demo.synthetic_board(today)
+
+
+def hse_explainer(store):
+    from ..hse.explain import Explainer
+    return Explainer(store)
+
+
+async def small_body(request, limit=MAX_FORM_BYTES):
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
-        if len(body) > MAX_FORM_BYTES:
+        if len(body) > limit:
             return False
     request._body = bytes(body)  # Starlette serves this cached body to the route
     return True

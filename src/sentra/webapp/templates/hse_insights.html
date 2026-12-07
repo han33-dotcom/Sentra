@@ -1,0 +1,84 @@
+{% extends "hse_base.html" %}
+{% block main %}
+<header class="hx-head">
+  <div>
+    <p class="hx-eyebrow">{{ day.strftime('%A %d %B %Y') }}</p>
+    <h1>Wellbeing Insights</h1>
+    <p class="hx-sub">Who needs attention today, why, and what to do.</p>
+  </div>
+  <form class="hx-filters" method="get" action="/hse/insights">
+    <label>Site
+      <select name="site" data-autosubmit>
+        {% for s in sites %}<option value="{{ s.id }}"{% if s.id == site %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Date <input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}" data-autosubmit></label>
+    <noscript><button class="hx-btn" type="submit">Show</button></noscript>
+  </form>
+</header>
+
+{% set s = result.summary %}
+<section class="hx-strip" aria-label="Site summary">
+  <div class="hx-tile good"><span class="hx-num">{{ s.doing_well }}</span><span class="hx-cap">Doing well</span></div>
+  <div class="hx-tile watch"><span class="hx-num">{{ s.to_watch }}</span><span class="hx-cap">To watch</span></div>
+  <div class="hx-tile alert"><span class="hx-num">{{ s.need_attention }}</span><span class="hx-cap">Need attention</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ s.high_risk_today }}</span><span class="hx-cap">High-risk tasks today</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ s.open }}</span><span class="hx-cap">Open insights</span></div>
+</section>
+<p class="hx-meta">
+  {% if result.data_through %}Wearable data up to {{ result.data_through|nice_date }} (it arrives the night after).{% endif %}
+  {% if s.learning %} {{ s.learning }} worker{{ 's' if s.learning != 1 }} without enough recent wearable data yet.{% endif %}
+</p>
+
+{% if saved == 'feedback' %}<p class="hx-toast" role="status">Thanks, your feedback is saved.</p>{% endif %}
+
+{% if not result.cards %}
+<section class="hx-card hx-empty">
+  <h2>Nobody needs attention right now</h2>
+  <p>Everyone with enough data is in line with their own normal, and no HSE records raise a concern for this date.</p>
+</section>
+{% endif %}
+
+<div class="hx-cards">
+{% for c in result.cards %}
+  <article class="hx-card hx-insight p-{{ c.priority }}" id="insight-{{ c.id }}">
+    <header class="hx-insight-head">
+      <span class="hx-avatar" aria-hidden="true">{{ c.name.split(' ')[0][0] }}{{ c.name.split(' ')[-1][0] }}</span>
+      <div class="hx-who">
+        <h2><a href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">{{ c.name }}</a></h2>
+        <p>{{ c.trade }}{% if c.subcontractor %} · {{ c.subcontractor }}{% endif %}</p>
+      </div>
+      <span class="hx-badge b-{{ c.priority }}">{{ priority_label[c.priority] }}</span>
+    </header>
+    <p class="hx-sentence">{{ c.sentence }}</p>
+    <ul class="hx-reasons">{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    <div class="hx-action"><span class="hx-action-tag">{{ c.action_label }}</span><span>{{ c.action_detail }}</span></div>
+    <footer class="hx-insight-foot">
+      <div class="hx-feedback" role="group" aria-label="Was this insight useful?">
+        {% for v in verdicts %}
+        <form method="post" action="/hse/insights/{{ c.id }}/feedback">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="verdict" value="{{ v }}">
+          <input type="hidden" name="site" value="{{ site }}"><input type="hidden" name="date" value="{{ day.isoformat() }}">
+          <button class="hx-pill{% if c.verdict == v %} on{% endif %}" type="submit"{% if c.verdict == v %} aria-pressed="true"{% endif %}>{{ verdict_label[v] }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      <a class="hx-more" href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">Timeline →</a>
+    </footer>
+    {% if c.source == 'model' %}<p class="hx-src">Wording drafted by AI from the reasons above.</p>{% endif %}
+  </article>
+{% endfor %}
+</div>
+{% if result.more %}<p class="hx-meta">{{ result.more }} more worker{{ 's' if result.more != 1 }} to keep an eye on. Their timelines are under Workers below.</p>{% endif %}
+
+<details class="hx-card hx-roster">
+  <summary>All workers at this site ({{ s.workers }})</summary>
+  <ul>
+  {% for st in result.statuses|sort(attribute='worker.name') %}
+    <li><a href="/hse/workers/{{ st.worker.id }}?date={{ day.isoformat() }}">{{ st.worker.name }}</a>
+      <span class="hx-dot d-{{ st.priority or st.wellbeing.state }}" aria-hidden="true"></span>
+      <span class="hx-muted">{{ priority_label[st.priority] if st.priority else state_label[st.wellbeing.state] }}</span></li>
+  {% endfor %}
+  </ul>
+</details>
+{% endblock %}

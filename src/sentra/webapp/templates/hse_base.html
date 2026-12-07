@@ -1,0 +1,36 @@
+<!doctype html>
+{% from "_logo.html" import mark %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Wellbeing Insights{% endblock %} · Sentra</title>
+<link rel="icon" href="/static/favicon.svg?v={{ version }}" type="image/svg+xml">
+<link rel="stylesheet" href="/static/hse.css?v={{ version }}">
+<script src="/static/hse.js?v={{ version }}" defer></script>
+</head>
+<body class="hx">
+<div class="hx-shell">
+  <nav class="hx-side" aria-label="Sentra">
+    <a class="hx-brand" href="/hse/insights">{{ mark(30, 'light') }}<span>Sentra</span></a>
+    {% for slug, title, href in nav %}
+    {% if slug != 'health' or viewer.is_team %}
+    <a class="hx-nav{% if slug == current %} on{% endif %}" href="{{ href }}"{% if slug == current %} aria-current="page"{% endif %}>{{ title }}</a>
+    {% endif %}
+    {% endfor %}
+    <div class="hx-side-foot">
+      <p class="hx-viewer">{{ viewer.label }}</p>
+      {% if viewer.home %}<a class="hx-link" href="{{ viewer.home }}">Other dashboards</a>{% endif %}
+      {% if viewer.signout %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="hx-link" type="submit">Sign out</button></form>
+      {% endif %}
+    </div>
+  </nav>
+  <main class="hx-main">
+    {% if synthetic %}<p class="hx-synthetic">Synthetic demo data. Every worker, site and reading on these pages is made up.</p>{% endif %}
+    {% block main %}{% endblock %}
+    <footer class="hx-foot">{{ notice }}</footer>
+  </main>
+</div>
+</body>
+</html>

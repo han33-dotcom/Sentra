@@ -1,0 +1,79 @@
+{% extends "hse_base.html" %}
+{% block title %}{{ view.worker.name }}{% endblock %}
+{% block main %}
+{% set w = view.worker %}
+<a class="hx-back" href="/hse/insights?site={{ w.site }}&date={{ day.isoformat() }}">← Wellbeing Insights</a>
+<header class="hx-head">
+  <div class="hx-person">
+    <span class="hx-avatar big" aria-hidden="true">{{ w.name.split(' ')[0][0] }}{{ w.name.split(' ')[-1][0] }}</span>
+    <div>
+      <h1>{{ w.name }}</h1>
+      <p class="hx-sub">{{ w.trade }}{% if w.subcontractor %} · {{ w.subcontractor }}{% endif %} · Badge {{ w.badge_id }}</p>
+    </div>
+  </div>
+  {% if view.priority %}<span class="hx-badge b-{{ view.priority }}">{{ priority_label[view.priority] }}</span>{% endif %}
+</header>
+
+<section class="hx-strip four" aria-label="Today">
+  <div class="hx-tile {{ 'watch' if view.wellbeing.state == 'below_normal' else 'good' if view.wellbeing.state == 'doing_well' else '' }}">
+    <span class="hx-word">{{ state_label[view.wellbeing.state] }}</span><span class="hx-cap">Wellbeing</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ '%g' % view.hours.hours_week }}</span><span class="hx-cap">Hours, last 7 days</span></div>
+  <div class="hx-tile"><span class="hx-num">{{ view.hours.consecutive_days }}</span><span class="hx-cap">Days in a row worked</span></div>
+  <div class="hx-tile {{ 'alert' if view.fitness == 'unfit' else 'watch' if view.fitness == 'restricted' else '' }}">
+    <span class="hx-word">{{ {'fit': 'Fit', 'restricted': 'Restricted', 'unfit': 'Unfit'}.get(view.fitness, 'Not recorded') }}</span><span class="hx-cap">Fitness for work</span></div>
+</section>
+
+{% if view.insight %}
+<section class="hx-card hx-insight p-{{ view.insight.priority }}">
+  <p class="hx-sentence">{{ view.insight.sentence.replace('{name}', w.name.split(' ')[0]) }}</p>
+  <ul class="hx-reasons">{% for r in view.insight.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  <div class="hx-action"><span class="hx-action-tag">{{ view.insight.action_label }}</span></div>
+</section>
+{% endif %}
+
+<section class="hx-card">
+  <div class="hx-card-head">
+    <div>
+      <h2>Wellbeing compared with their normal</h2>
+      <p class="hx-sub">Each dot is one night. The grey band is their usual range; amber dots are nights below it. Shifts, high-risk tasks and incidents sit on the same days underneath.</p>
+    </div>
+    <nav class="hx-seg" aria-label="Period">
+      <a class="{{ 'on' if days == 14 }}" href="?date={{ day.isoformat() }}&days=14">2 weeks</a>
+      <a class="{{ 'on' if days == 28 }}" href="?date={{ day.isoformat() }}&days=28">4 weeks</a>
+    </nav>
+  </div>
+  {% if view.wellbeing.state in ('no_device',) %}
+  <p class="hx-empty-line">No wearable is linked to this worker, so only their HSE records are shown.</p>
+  {% elif view.wellbeing.state == 'learning' %}
+  <p class="hx-empty-line">Still learning this worker's normal. About a week of nights is needed before they can be compared with themselves.</p>
+  {% endif %}
+  <div class="hx-chart">{{ chart|safe }}</div>
+  <ul class="hx-legend">
+    <li><span class="lg-band"></span>Their normal</li><li><span class="lg-dot"></span>In line</li><li><span class="lg-dot below"></span>Below their normal</li>
+    <li><span class="lg-shift"></span>Shift worked</li><li><span class="lg-task"></span>High-risk task</li><li><span class="lg-incident"></span>Incident or near miss</li>
+  </ul>
+</section>
+
+<section class="hx-grid2">
+  <div class="hx-card">
+    <h2>Certificates</h2>
+    {% if view.certificates %}
+    <ul class="hx-list">
+      {% for c in view.certificates %}
+      <li><span>{{ c.label }}</span>
+        <span class="hx-chip c-{{ c.state }}">{% if c.state == 'expired' %}Expired{% elif c.state == 'expiring' %}Expires in {{ c.days_left }} days{% else %}Valid{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="hx-muted">No training records.</p>{% endif %}
+  </div>
+  <div class="hx-card">
+    <h2>This period</h2>
+    <ul class="hx-list">
+      {% set ns = namespace(items=[]) %}
+      {% for p in view.timeline|reverse %}{% for e in p.events if e.kind != 'shift' %}{% set ns.items = ns.items + [(e, p.d)] %}{% endfor %}{% endfor %}
+      {% for e, d in ns.items[:8] %}<li><span>{{ e.label }}</span><span class="hx-muted">{{ d|nice_date }}</span></li>{% else %}<li class="hx-muted">No tasks, incidents or fitness changes.</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% if viewer.is_team and w.wearable_code %}<p class="hx-meta"><a href="/hse/health?worker={{ w.id }}">Detailed wearable readings are on Health Data →</a></p>{% endif %}
+{% endblock %}

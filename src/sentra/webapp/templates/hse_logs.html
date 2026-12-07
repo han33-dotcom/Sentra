@@ -1,0 +1,96 @@
+{% extends "hse_base.html" %}
+{% block title %}HSE Logs{% endblock %}
+{% block main %}
+<header class="hx-head">
+  <div>
+    <h1>HSE Logs</h1>
+    <p class="hx-sub">The records your HSE team already keeps: enter them here or import a spreadsheet.</p>
+  </div>
+</header>
+<nav class="hx-tabs" aria-label="Log type">
+  {% for slug, l in logs.items() %}<a class="{{ 'on' if slug == log.slug }}" href="/hse/logs?log={{ slug }}">{{ l.title }}</a>{% endfor %}
+</nav>
+{% if request.query_params.get('saved') %}<p class="hx-toast" role="status">Saved.</p>{% endif %}
+{% if request.query_params.get('imported') %}<p class="hx-toast" role="status">Imported {{ request.query_params.get('imported') }} row{{ 's' if request.query_params.get('imported') != '1' }}.</p>{% endif %}
+
+<section class="hx-grid2 logs">
+  <div class="hx-card">
+    <h2>Add {{ 'a' if log.singular[0] not in 'aeiou' else 'an' }} {{ log.singular }}</h2>
+    <p class="hx-sub">{{ log.hint }}</p>
+    {% set values = form_values or {} %}{% set errs = form_errors or {} %}
+    {% if errs %}<p class="hx-error" role="alert">Please fix the highlighted fields.</p>{% endif %}
+    <form class="hx-form" method="post" action="/hse/logs/{{ log.slug }}/add">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for f in log.fields %}
+      <label class="{{ 'bad' if f.key in errs }}"><span>{{ f.label }}{% if not f.required %} <em>optional</em>{% endif %}</span>
+        {% if f.kind == 'worker' %}
+          <select name="{{ f.key }}"{% if f.required %} required{% endif %}><option value="">Choose a worker</option>
+          {% for w in workers %}<option value="{{ w.badge_id }}"{% if values.get(f.key) == w.badge_id %} selected{% endif %}>{{ w.name }} · {{ w.badge_id }}</option>{% endfor %}</select>
+        {% elif f.kind == 'site' %}
+          <select name="{{ f.key }}" required>{% for s in sites %}<option value="{{ s.id }}"{% if values.get(f.key) == s.id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+        {% elif f.kind == 'choice' %}
+          <select name="{{ f.key }}" required>{% for c in f.choices %}<option value="{{ c }}"{% if values.get(f.key) == c %} selected{% endif %}>{{ label_value(f.key, c) if f.key in ('task_type', 'training_type', 'incident_type', 'status') else c|capitalize }}</option>{% endfor %}</select>
+        {% elif f.kind == 'date' %}
+          <input type="date" name="{{ f.key }}" value="{{ values.get(f.key, today) }}"{% if f.required %} required{% endif %}>
+        {% elif f.kind == 'time' %}
+          <input type="time" name="{{ f.key }}" value="{{ values.get(f.key, '') }}"{% if f.required %} required{% endif %}>
+        {% elif f.kind == 'number' %}
+          <input type="number" step="0.25" min="0" max="24" name="{{ f.key }}" value="{{ values.get(f.key, '') }}">
+        {% else %}
+          <input type="text" name="{{ f.key }}" maxlength="{{ f.max_len }}" placeholder="{{ f.example }}" value="{{ values.get(f.key, '') }}"{% if f.required %} required{% endif %}>
+        {% endif %}
+        {% if f.key in errs %}<small>{{ errs[f.key] }}</small>{% endif %}
+      </label>
+      {% endfor %}
+      <button class="hx-btn primary" type="submit"{% if not viewer.can_edit %} disabled{% endif %}>Save</button>
+    </form>
+  </div>
+
+  <div class="hx-card">
+    <h2>Import from a spreadsheet</h2>
+    <p class="hx-sub">CSV or Excel (.xlsx), first sheet, one row per record. Start from the template so the columns match. Nothing is saved if any row has a problem.</p>
+    <a class="hx-btn" href="/hse/logs/{{ log.slug }}/template.csv">Download {{ log.title|lower }} template</a>
+    <form class="hx-form hx-upload" method="post" action="/hse/logs/{{ log.slug }}/import" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label><span>File</span><input type="file" name="file" accept=".csv,.xlsx" required></label>
+      <button class="hx-btn primary" type="submit"{% if not viewer.can_edit %} disabled{% endif %}>Check and import</button>
+    </form>
+    {% if import_errors %}
+    <div class="hx-error-box" role="alert">
+      <p><strong>Nothing was imported.</strong> {{ import_total or import_errors|length }} problem{{ 's' if (import_total or import_errors|length) != 1 }} found:</p>
+      <table class="hx-table small"><thead><tr><th>Row</th><th>Column</th><th>Problem</th></tr></thead><tbody>
+      {% for row, column, problem in import_errors %}<tr><td>{{ row }}</td><td>{{ column or '—' }}</td><td>{{ problem }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+    <h3>Columns</h3>
+    <ul class="hx-cols">{% for f in log.fields %}<li><code>{{ f.key }}</code> {{ f.label }}{% if f.choices %}: {{ f.choices|join(', ') }}{% endif %}{% if not f.required %} <em>(optional)</em>{% endif %}</li>{% endfor %}</ul>
+    {% if log.slug == 'workers' %}
+    <h3>Sites</h3>
+    <ul class="hx-cols">{% for s in sites %}<li><code>{{ s.id }}</code> {{ s.name }}</li>{% endfor %}</ul>
+    {% if site_error %}<p class="hx-error">{{ site_error }}</p>{% endif %}
+    <form class="hx-form inline" method="post" action="/hse/sites/add">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="text" name="site_id" placeholder="Site ID, e.g. northyard" maxlength="24" required>
+      <input type="text" name="name" placeholder="Site name" maxlength="60" required>
+      <button class="hx-btn" type="submit"{% if not viewer.can_edit %} disabled{% endif %}>Add site</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="hx-card hx-table-wrap">
+  <div class="hx-card-head">
+    <h2>{{ 'All workers' if log.slug == 'workers' else 'Latest records' }}</h2>
+    <form method="get" action="/hse/logs" class="hx-filters"><input type="hidden" name="log" value="{{ log.slug }}">
+      <label>Site <select name="site" data-autosubmit><option value="">All sites</option>{% for s in sites %}<option value="{{ s.id }}"{% if s.id == site %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+    </form>
+  </div>
+  {% if rows %}
+  <table class="hx-table">
+    <thead><tr>{% for c in columns %}<th>{{ {'name': 'Worker', 'badge_id': 'Badge ID', 'trade': 'Trade', 'subcontractor': 'Subcontractor', 'site': 'Site', 'wearable_code': 'Wearable', 'date': 'Date', 'start': 'Start', 'end': 'End', 'overtime_hours': 'Overtime (h)', 'task_type': 'Task', 'risk_level': 'Risk', 'permit_ref': 'Permit', 'training_type': 'Certificate', 'expiry': 'Expires', 'incident_type': 'Type', 'severity': 'Severity', 'description': 'Description', 'status': 'Status'}.get(c, c) }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in rows %}<tr>{% for c in columns %}<td>{% if c == 'name' and log.slug == 'workers' %}<a href="/hse/workers/{{ r.id }}">{{ r.name }}</a>{% else %}{{ label_value(c, r[c]) }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="hx-muted">No records yet.</p>{% endif %}
+</section>
+{% endblock %}
