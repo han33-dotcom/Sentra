@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import psycopg
 
@@ -56,10 +57,10 @@ class FakeReader:
         self.closed = True
 
 
-def data(clock=None):
+def data(clock=None, spawn=None):
     from sentra.webapp.data import WebData
     FakeReader.made, FakeReader.downloads = [], 0
-    kwargs = {'reader': FakeReader}
+    kwargs = {'reader': FakeReader, 'spawn': spawn or (lambda work: work())}
     if clock:
         kwargs['clock'] = clock
     return WebData({'db': {'user': 'sentra_viewer.test'}}, object(), **kwargs)
@@ -167,6 +168,46 @@ class BoardCacheTests(unittest.TestCase):
         with source.reader(officer) as reader:
             self.assertEqual(source.board(reader, officer)['data_through'], '2026-11-30')
         self.assertEqual(FakeReader.downloads, 2)
+
+    def test_an_expired_board_is_shown_at_once_and_refreshed_in_the_background(self):
+        now, waiting = [1000.0], []
+        source = data(clock=lambda: now[0], spawn=waiting.append)
+        team = access('team@example.test')
+        with source.reader(team) as reader:
+            source.board(reader, team)
+        now[0] += 300
+        with source.reader(team) as reader:
+            self.assertEqual(len(source.board(reader, team)['people']), 3)  # the kept board, no wait
+            source.board(reader, team)  # one background download at a time
+        self.assertEqual((FakeReader.downloads, len(waiting)), (1, 1))
+        waiting.pop()()  # the background work: its own reader for the same user, closed afterwards
+        self.assertEqual(FakeReader.downloads, 2)
+        self.assertEqual(FakeReader.made[-1].principal(), 'team@example.test')
+        self.assertTrue(FakeReader.made[-1].closed)
+        with source.reader(team) as reader:
+            source.board(reader, team)
+        self.assertEqual((FakeReader.downloads, waiting), (2, []))  # fresh again
+
+    def test_a_failed_background_download_keeps_the_board_and_a_very_old_one_is_reloaded(self):
+        now, waiting = [1000.0], []
+        source = data(clock=lambda: now[0], spawn=waiting.append)
+        team = access('team@example.test')
+        with source.reader(team) as reader:
+            source.board(reader, team)
+        now[0] += 400
+        with source.reader(team) as reader:
+            source.board(reader, team)
+        failing = FakeReader.__init__
+
+        def broken(self, *args, **kwargs):
+            failing(self, *args, **kwargs)
+            self.fail = psycopg.OperationalError('password=hidden')
+        with patch.object(FakeReader, '__init__', broken):
+            waiting.pop()()
+        now[0] += 1800  # half an hour old: the page waits for a new board rather than show it
+        with source.reader(team) as reader:
+            self.assertEqual(len(source.board(reader, team)['people']), 3)
+        self.assertEqual((FakeReader.downloads, waiting), (2, []))
 
     def test_callers_cannot_change_the_shared_copy(self):
         source = data(clock=lambda: 0.0)

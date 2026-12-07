@@ -8,6 +8,7 @@ import re
 
 TAG = re.compile(r'(<script\b.*?</script>|<style\b.*?</style>|<[^>]*>)', re.S | re.I)
 NAME = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
+SHOWN_ATTRIBUTE = re.compile(r'''(\s(?:title|aria-label|alt)=)("[^"]*"|'[^']*')''', re.I)  # read by people
 
 
 def parse(text):
@@ -27,7 +28,7 @@ def parse(text):
 
 
 def renamer(pairs):
-    """A function renaming codes in an HTML page's visible text, or None when there is nothing to rename."""
+    """A function renaming codes in an HTML page's visible text and tooltips, or None with nothing to rename."""
     if not pairs:
         return None
     codes = '|'.join(sorted(map(re.escape, pairs), key=len, reverse=True))
@@ -36,8 +37,16 @@ def renamer(pairs):
     def shown(code):
         return pairs.get(code, code)
 
+    def text(value):
+        return word.sub(lambda m: pairs[m.group(1)], value)
+
+    def tag(part):  # tooltips and labels are read by people; values, links and ids are not touched
+        if part[:7].lower() == '<script' or part[:6].lower() == '<style':
+            return part
+        return SHOWN_ATTRIBUTE.sub(lambda m: m.group(1) + text(m.group(2)), part)
+
     def rename(html):
         parts = TAG.split(html)
-        return ''.join(part if i % 2 else word.sub(lambda m: pairs[m.group(1)], part) for i, part in enumerate(parts))
+        return ''.join(tag(part) if i % 2 else text(part) for i, part in enumerate(parts))
     rename.shown = shown
     return rename

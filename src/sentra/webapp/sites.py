@@ -21,13 +21,11 @@ from .explorer import beirut_today
 SLUGS = ('sites',)
 # id (shared with the HSE sites), display name, device
 SITES = (
-    {'id': 'riverside', 'name': 'Riverside Plant', 'device': 'Fitbit'},
-    {'id': 'harbor', 'name': 'Harbor Depot', 'device': 'WHOOP'},
+    {'id': 'riverside', 'name': 'Site A', 'device': 'Fitbit'},
+    {'id': 'harbor', 'name': 'Site B', 'device': 'WHOOP'},
 )
 BY_ID = {site['id']: site for site in SITES}
 INTRO = 'Every site you monitor, at a glance. Choose a site to open it.'
-SAMPLE = ('Demonstration grouping: participants are grouped by wearable (Fitbit or WHOOP) and the site names are '
-          'sample values.')
 
 
 def site_of(person):
@@ -61,7 +59,7 @@ def sites(data, reader, access, query, refresh=False):
              {'label': 'Participants', 'value': count(len(enrolled))},
              {'label': 'Recent signals', 'value': str(len(recent)), 'amber': bool(recent)},
              {'label': 'Data through', 'value': latest.strftime('%d %b %Y') if latest else 'No data yet'}]
-    return {'intro': INTRO, 'sample': SAMPLE, 'tiles': tiles, 'sites': cards, 'k': K_ANONYMITY,
+    return {'intro': INTRO, 'tiles': tiles, 'sites': cards, 'k': K_ANONYMITY,
             'signals_note': note, 'updated': published.strftime('%d %b, %H:%M') if published else None}
 
 

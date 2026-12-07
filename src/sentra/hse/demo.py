@@ -16,7 +16,7 @@ import pandas as pd
 from ..processing import board as board_module
 from ..processing import pipeline
 
-SITES = (('riverside', 'Riverside Plant'), ('harbor', 'Harbor Depot'))
+SITES = (('riverside', 'Site A'), ('harbor', 'Site B'))
 DAYS = 45
 # badge, name, trade, subcontractor, site, code, device, scenario, today's tasks [(type, risk)]
 WORKERS = (
@@ -47,7 +47,7 @@ DECLINE = {'sleep_low_3': (3, 'sleep'), 'recovery_low_2': (2, 'recovery'), 'decl
 
 # Synthetic follow-ups for the local demo only (the signed-in app reads the real ones): by demo wearable code.
 FOLLOW_UPS = {'d02': {'status': 'ongoing', 'assignee': 'Site safety officer'},
-              'd13': {'status': 'open', 'assignee': 'Harbor supervisor'}}
+              'd13': {'status': 'open', 'assignee': 'Site B supervisor'}}
 
 def daily_frame(as_of, seed=7):
     """Synthetic daily rows in the `pipeline.daily` shape, through the day before `as_of`."""

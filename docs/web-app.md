@@ -119,8 +119,8 @@ can open them and when the HSE store is set up; otherwise it opens the dashboard
 `/p/dashboard?site=<id>`, which shows only that site's people, connections, group charts and signals
 ("← All sites" returns). The city map was removed at the HSE merge (2026-12-07); no script runs on the page.
 
-There is no site field in the data yet, so a site is a wearable device for now: **Riverside Plant** is the
-Fitbit group and **Harbor Depot** the WHOOP group. That keeps 5 people per device at each site, so the group
+There is no site field in the data yet, so a site is a wearable device for now: **Site A** is the
+Fitbit group and **Site B** the WHOOP group. That keeps 5 people per device at each site, so the group
 charts still work. The names are demonstration values in `sites.SITES`, and the page says so; nothing is
 written to the database. Headcounts follow the k rule for organization users, and signal counts cover only
 people the user may see individually.
