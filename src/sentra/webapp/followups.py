@@ -36,7 +36,13 @@ def shown_filter(query):
     return query.get('show') if query.get('show') in FILTERS else 'open'
 
 
-def load(reader, access, show):
+def hidden(data):
+    """Organizations whose follow-ups the deployed site leaves out (SENTRA_WEB_HIDDEN_ORGS, e.g. finished test
+    organizations, 2026-12-07). Display only: the records stay in the database, unchanged."""
+    return getattr(data, 'hidden_orgs', ())
+
+
+def load(reader, access, show, hide=()):
     """Follow-ups this user may read under one filter, newest first (scope and status before the page limit)."""
     statuses = FILTERS[show][1]
     if access.is_team:
@@ -44,7 +50,7 @@ def load(reader, access, show):
     else:
         rows, events = reader.follow_up_rows(access.org_id, sorted(access.individuals), statuses=statuses)
     items = visible(history(rows, events), access)
-    return [i for i in items if statuses is None or i['status'] in statuses]
+    return [i for i in items if (statuses is None or i['status'] in statuses) and i['org_id'] not in hide]
 
 
 def people(data, access):
@@ -61,7 +67,7 @@ def follow_ups(data, reader, access, query, refresh=False):
     show = shown_filter(query)
     staff = people(data, access)
     items = []
-    for item in load(reader, access, show):
+    for item in load(reader, access, show, hidden(data)):
         items.append({
             'id': item['follow_up_id'],
             'about': 'Participant ' + item['participant_id'] if item['participant_id'] else 'Group',
@@ -132,7 +138,7 @@ def team_open(data, access, participant, note):
 
 def update(data, reader, access, follow_up_id, form):
     """Update a visible follow-up this user may change; raises SentraError when nothing was saved."""
-    item = next((i for i in load(reader, access, 'all') if i['follow_up_id'] == follow_up_id), None)
+    item = next((i for i in load(reader, access, 'all', hidden(data)) if i['follow_up_id'] == follow_up_id), None)
     if item is None or not can_update(access, item):
         raise SentraError('This follow-up cannot be updated from your account.')
     status = form.get('status')
@@ -151,7 +157,7 @@ def update(data, reader, access, follow_up_id, form):
 
 def set_stage(data, reader, access, follow_up_id, form):
     """Move a visible follow-up to another stage; raises SentraError when nothing was saved."""
-    item = next((i for i in load(reader, access, 'all') if i['follow_up_id'] == follow_up_id), None)
+    item = next((i for i in load(reader, access, 'all', hidden(data)) if i['follow_up_id'] == follow_up_id), None)
     if item is None or not can_stage(access, item):
         raise SentraError('This follow-up cannot be moved from your account.')
     stage = form.get('stage')

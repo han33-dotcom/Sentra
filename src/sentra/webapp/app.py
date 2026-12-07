@@ -78,6 +78,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     templates.env.globals['version'] = settings.commit  # a deploy changes style/script addresses, so no stale cache
     app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data = data
+    if data is not None:
+        data.hidden_orgs = settings.hidden_orgs
     throttle = passwords.Throttle()
 
     def message(request, text, status, title='Sentra'):
@@ -480,7 +482,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         if data is not None:
             try:
                 with data.reader(access) as reader:
-                    for item in followups.load(reader, access, 'open'):  # newest first: keep the latest per person
+                    for item in followups.load(reader, access, 'open', followups.hidden(data)):  # newest first: keep the latest per person
                         if item['participant_id']:
                             active.setdefault(item['participant_id'], {
                                 'status': item['status'], 'assignee': item['assignee'],

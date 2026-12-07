@@ -1,6 +1,7 @@
 """Web app settings from the environment; secrets never come from the repository or appear in text."""
 from dataclasses import dataclass, field
 import os
+import re
 from urllib.parse import urlsplit
 
 from ..errors import SentraError
@@ -22,6 +23,7 @@ class WebSettings:
     viewer_config: str | None = None  # path to the hosted viewer's secrets TOML; its [viewer] table is used
     passwords_file: str | None = None  # #250: email + password sign-in; hashes only, kept outside the image
     display_names: tuple = ()  # (code, shown) pairs: pages show p1..p10 for stored codes (names.py)
+    hidden_orgs: tuple = ()  # organizations whose follow-ups pages leave out (finished test organizations)
 
     @property
     def secure(self):
@@ -44,6 +46,14 @@ def origin(value):
     return f'https://{parsed.netloc}'
 
 
+def organizations(value):
+    """'org-a, org-b' -> ('org-a', 'org-b'); organization ids only."""
+    found = tuple(dict.fromkeys(v.strip() for v in value.split(',') if v.strip()))
+    if any(not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', v) for v in found):
+        raise ValueError
+    return found
+
+
 def load_settings(environ=None):
     """Validated settings from SENTRA_WEB_* variables (or an env file loaded by Docker Compose)."""
     env = os.environ if environ is None else environ
@@ -58,6 +68,7 @@ def load_settings(environ=None):
                            env.get('SENTRA_WEB_COMMIT', '').strip()[:40] or 'unknown',
                            env.get('SENTRA_WEB_VIEWER_CONFIG', '').strip() or None,
                            env.get('SENTRA_WEB_PASSWORDS_FILE', '').strip() or None,
-                           tuple(parse_names(env.get('SENTRA_WEB_DISPLAY_NAMES', '')).items()))
+                           tuple(parse_names(env.get('SENTRA_WEB_DISPLAY_NAMES', '')).items()),
+                           organizations(env.get('SENTRA_WEB_HIDDEN_ORGS', '')))
     except Exception:
         raise SentraError(INVALID) from None
