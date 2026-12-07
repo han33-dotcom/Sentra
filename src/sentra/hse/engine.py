@@ -56,7 +56,7 @@ def build(store, board, site, as_of, explainer, *, save=True):
             item['id'] = store.save_insight(item)
         items.append({**item, 'action_label': ACTIONS[item['action']],
                       'action_detail': text.get('action_detail', '').replace('{name}', name),
-                      'name': worker['name'], 'trade': worker['trade'], 'subcontractor': worker['subcontractor'],
+                      'name': worker['name'], 'code': worker['wearable_code'], 'trade': worker['trade'], 'subcontractor': worker['subcontractor'],
                       'streak': wellbeing.get('streak', 0), 'wellbeing': wellbeing,
                       'spark': series(person, as_of, 14) if person else []})
     if save:

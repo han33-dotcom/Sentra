@@ -125,6 +125,32 @@ class Store:
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO sites (id, name) VALUES (?, ?)', (site_id, name))
 
+    def summary(self):
+        """{log kind: (number of records, latest date or None)} for the HSE Logs overview."""
+        out = {}
+        with self.connect() as db:
+            out['workers'] = (db.execute('SELECT COUNT(*) FROM workers').fetchone()[0], None)
+            for kind, columns in LOG_COLUMNS.items():
+                latest = 'MAX(date)' if 'date' in columns else 'MAX(expiry)'
+                count, last = db.execute(f'SELECT COUNT(*), {latest} FROM {kind}').fetchone()  # fixed table names
+                out[kind] = (count, last)
+        return out
+
+    def add_participants(self, people):
+        """Register wearable participants not yet linked to a worker: [(participant code, site id)].
+
+        The worker's badge and name are the pseudonymous code until the HSE team records a real name in the
+        worker register; a code that is already linked to any worker is left alone."""
+        added = 0
+        with self.connect() as db:
+            linked = {r[0] for r in db.execute('SELECT wearable_code FROM workers WHERE wearable_code IS NOT NULL')}
+            for code, site in people:
+                if code in linked:
+                    continue
+                added += db.execute('INSERT OR IGNORE INTO workers (badge_id, name, trade, subcontractor, site, '
+                                    "wearable_code) VALUES (?, ?, '', NULL, ?, ?)", (code, code, site, code)).rowcount
+        return added
+
     def save(self, kind, rows):
         """Insert validated rows (from `logs.validate`/`imports.parse`). Workers are matched on badge ID."""
         with self.connect() as db:

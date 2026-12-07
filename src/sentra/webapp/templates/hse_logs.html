@@ -1,15 +1,13 @@
 {% extends "hse_base.html" %}
 {% block title %}HSE Logs{% endblock %}
 {% block main %}
+<a class="hx-back" href="/hse/logs">← All logs</a>
 <header class="hx-head">
   <div>
-    <h1>HSE Logs</h1>
-    <p class="hx-sub">The records your HSE team already keeps: enter them here or import a spreadsheet.</p>
+    <h1>{{ log.title }}</h1>
+    <p class="hx-sub">Enter records here or import a spreadsheet.</p>
   </div>
 </header>
-<nav class="hx-tabs" aria-label="Log type">
-  {% for slug, l in logs.items() %}<a class="{{ 'on' if slug == log.slug }}" href="/hse/logs?log={{ slug }}">{{ l.title }}</a>{% endfor %}
-</nav>
 {% if request.query_params.get('saved') %}<p class="hx-toast" role="status">Saved.</p>{% endif %}
 {% if request.query_params.get('imported') %}<p class="hx-toast" role="status">Imported {{ request.query_params.get('imported') }} row{{ 's' if request.query_params.get('imported') != '1' }}.</p>{% endif %}
 

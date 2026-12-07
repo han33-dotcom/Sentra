@@ -305,6 +305,28 @@ class DemoScenarioTests(unittest.TestCase):
         self.assertEqual(self.store.feedback_summary()[card['factors'][0]['rule']]['useful'], 1)
 
 
+class ParticipantRosterTests(unittest.TestCase):
+    def test_participants_join_by_code_once_and_keep_a_recorded_name(self):
+        store = Store(tempfile.mktemp(suffix='.sqlite3'))
+        store.add_site('riverside', 'Riverside Plant')
+        self.assertEqual(store.add_participants([('p91', 'riverside'), ('p92', 'riverside')]), 2)
+        self.assertEqual(store.add_participants([('p91', 'riverside')]), 0)
+        self.assertEqual({w['name'] for w in store.workers()}, {'p91', 'p92'})  # the code until a name is recorded
+        store.save('workers', [{'badge_id': 'p91', 'name': 'Named Person', 'trade': 'Rigger', 'subcontractor': None,
+                                'site': 'riverside', 'wearable_code': 'p91'}])
+        store.add_participants([('p91', 'riverside')])
+        self.assertEqual(sorted(w['name'] for w in store.workers()), ['Named Person', 'p92'])
+        self.assertEqual(store.summary()['workers'], (2, None))
+
+    def test_live_compose_keeps_the_hse_store_on_its_own_volume(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        compose = (root / 'deploy/lightsail/docker-compose.yml').read_text(encoding='utf-8')
+        self.assertIn('SENTRA_WEB_HSE_DB: /var/lib/sentra-hse/hse.sqlite3', compose)
+        self.assertIn('- hse-data:/var/lib/sentra-hse', compose)
+        self.assertIn('chown sentra /var/lib/sentra-hse', (root / 'Dockerfile.web').read_text(encoding='utf-8'))
+
+
 class ChartTests(unittest.TestCase):
     def test_site_trend_counts_only_days_with_a_reading(self):
         people = {'a': {'days': [{'d': '2026-12-06', 'sleep_z': -2.0, 'rhr_z': 0, 'hrv_z': 0,
@@ -368,15 +390,25 @@ class DemoPagesTests(unittest.TestCase):
         page = self.client.get('/hse/health?worker=1')
         self.assertIn('Resting HR (bpm)', page.text)
 
-    def test_feedback_and_import(self):
-        page = self.client.get('/hse/insights?site=riverside')
-        token = self.csrf(page.text)
-        insight = re.search(r'/hse/insights/(\d+)/feedback', page.text).group(1)
-        sent = self.client.post(f'/hse/insights/{insight}/feedback', data={'csrf': token, 'verdict': 'action_taken'},
-                                follow_redirects=False)
-        self.assertEqual(sent.status_code, 303)
-        refused = self.client.post(f'/hse/insights/{insight}/feedback', data={'csrf': 'wrong', 'verdict': 'useful'})
-        self.assertEqual(refused.status_code, 403)
+    def test_cards_offer_a_follow_up_and_show_one_already_assigned(self):
+        text = self.client.get('/hse/insights?site=riverside').text
+        self.assertNotRegex(text, r'Useful|Not relevant|Action taken|>Timeline<|/feedback')
+        self.assertIn('Follow-up in progress · Site safety officer', text)  # Rami, synthetic
+        self.assertIn('No follow-up yet', text)
+        self.assertIn('Follow-ups in progress', text)
+        self.assertEqual(self.client.post('/hse/insights/1/feedback', data={}).status_code, 404)  # route removed
+
+    def test_logs_open_as_one_box_per_log(self):
+        home = self.client.get('/hse/logs').text
+        for slug in LOGS:
+            self.assertIn(f'href="/hse/logs?log={slug}"', home)
+        self.assertNotIn('<form class="hx-form"', home)  # no forms or tables until a log is opened
+        detail = self.client.get('/hse/logs?log=shifts').text
+        self.assertIn('← All logs', detail)
+        self.assertIn('/hse/logs/shifts/add', detail)
+
+    def test_import(self):
+        token = self.csrf(self.client.get('/hse/logs?log=incidents').text)
         bad = b'badge_id,date,incident_type,severity,description\nNOPE,2026-12-01,near_miss,low,x\n'
         page = self.client.post('/hse/logs/incidents/import', data={'csrf': token}, files={'file': ('i.csv', bad, 'text/csv')})
         self.assertEqual(page.status_code, 400)

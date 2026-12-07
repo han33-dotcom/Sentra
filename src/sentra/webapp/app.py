@@ -94,7 +94,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
         return {'pages': PAGES, 'main_pages': MAIN, 'raw_pages': RAW, 'page': current, 'viewer': viewer,
                 'layout': 'navy.html' if current in MAIN else 'page.html', 'csrf': request.session['csrf'],
-                'explorer_slugs': explorer.VIEWS, 'nav_query': '', 'hse_nav': hse_nav(access), **values}
+                'explorer_slugs': explorer.VIEWS, 'nav_query': '', 'hse_nav': store is not None and hse_nav(access),
+                **values}
 
     def page(request, current):
         access, refused = decide(request)
@@ -451,10 +452,31 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         if data is None:
             return {'people': []}
         with data.reader(viewer['access']) as reader:
-            return data.board(reader, viewer['access'])
+            board = data.board(reader, viewer['access'])
+        if store is not None:  # every participant this user may see is a worker, by code, at their device's site
+            store.add_participants([(p['id'], sites.site_of(p)['id']) for p in board.get('people', ())
+                                    if p.get('id') and sites.site_of(p)])
+        return board
+
+    def hse_follow_ups(request, viewer):
+        """Open and ongoing follow-ups this user may read, by participant, and where to record or see one."""
+        access, active = viewer['access'], {}
+        if data is not None:
+            try:
+                with data.reader(access) as reader:
+                    for item in followups.load(reader, access, 'open'):  # newest first: keep the latest per person
+                        if item['participant_id']:
+                            active.setdefault(item['participant_id'], {'status': item['status'],
+                                                                       'assignee': item['assignee']})
+            except SentraError:
+                active = {}
+
+        def link(code, existing):
+            return '/p/follow-ups?show=open' if existing else f'/p/follow-ups?{urlencode({"about": code})}#record'
+        return active, link
 
     hse.register(app, templates, gate=hse_gate, board=hse_board, store=store, explainer=hse_explainer(store),
-                 today=explorer.beirut_today, synthetic=demo_board is not None)
+                 today=explorer.beirut_today, synthetic=demo_board is not None, follow_ups=hse_follow_ups)
 
     app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
 
@@ -507,6 +529,10 @@ def hse_setup(store=None, demo=None):
     if store is None and os.environ.get('SENTRA_WEB_HSE_DB'):
         store = Store(os.environ['SENTRA_WEB_HSE_DB'])
     if store is None or not demo:
+        if store is not None:  # the real sites (sites.SITES, shared ids) so participants have somewhere to go
+            for site in sites.SITES:
+                if site['id'] not in {s['id'] for s in store.sites()}:
+                    store.add_site(site['id'], site['name'])
         return store, None
     from ..hse import demo as hse_demo  # pandas, as the processing layer; only for synthetic demo data
     today = explorer.beirut_today()

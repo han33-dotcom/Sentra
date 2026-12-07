@@ -5,7 +5,7 @@
 <a class="hx-back" href="/hse/insights?site={{ w.site }}&date={{ day.isoformat() }}">← Wellbeing Insights</a>
 <header class="hx-head">
   <div class="hx-person">
-    <span class="hx-avatar big" aria-hidden="true">{{ w.name.split(' ')[0][0] }}{{ w.name.split(' ')[-1][0] }}</span>
+    <span class="hx-avatar big" aria-hidden="true">{{ w.name|initials }}</span>
     <div>
       <h1>{{ w.name }}</h1>
       <p class="hx-sub">{{ w.trade }}{% if w.subcontractor %} · {{ w.subcontractor }}{% endif %} · Badge {{ w.badge_id }}</p>

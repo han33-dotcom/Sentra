@@ -45,6 +45,9 @@ WORKERS = (
 DECLINE = {'sleep_low_3': (3, 'sleep'), 'recovery_low_2': (2, 'recovery'), 'decline_4_long_hours': (4, 'both'),
            'decline_2_near_miss': (2, 'sleep'), 'decline_2': (2, 'both'), 'decline_3_incident': (3, 'both')}
 
+# Synthetic follow-ups for the local demo only (the signed-in app reads the real ones): by demo wearable code.
+FOLLOW_UPS = {'d02': {'status': 'ongoing', 'assignee': 'Site safety officer'},
+              'd13': {'status': 'open', 'assignee': 'Harbor supervisor'}}
 
 def daily_frame(as_of, seed=7):
     """Synthetic daily rows in the `pipeline.daily` shape, through the day before `as_of`."""

@@ -22,7 +22,6 @@
     <noscript><button class="hx-btn" type="submit">Show</button></noscript>
   </form>
 </header>
-{% if saved == 'feedback' %}<p class="hx-toast" role="status">Thanks, your feedback is saved.</p>{% endif %}
 
 <div class="hx-board">
   <section class="hx-today" aria-label="Insights for today">
@@ -36,30 +35,24 @@
     {% for c in shown %}
       <article class="hx-card hx-insight" id="insight-{{ c.id }}">
         <header class="hx-insight-head">
-          <span class="hx-avatar" aria-hidden="true">{{ c.name.split(' ')[0][0] }}{{ c.name.split(' ')[-1][0] }}</span>
+          <span class="hx-avatar" aria-hidden="true">{{ c.name|initials }}</span>
           <div class="hx-who">
             <h2><a href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">{{ c.name }}</a></h2>
             <p>{{ c.trade }}{% if c.subcontractor %} · {{ c.subcontractor }}{% endif %}</p>
           </div>
           <div class="hx-status">
             <span class="hx-badge b-{{ c.priority }}"><i class="hx-dot d-{{ c.priority }}" aria-hidden="true"></i>{{ priority_label[c.priority] }}</span>
-            {% if c.spark %}<a class="hx-spark" href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}" title="Last 14 days against their own normal (amber: below). Open the timeline." aria-label="Open {{ c.name }}'s timeline">{{ spark(c.spark)|safe }}</a>{% endif %}
+            {% if c.spark %}<span class="hx-spark" title="Last 14 days against their own normal (amber: below)">{{ spark(c.spark)|safe }}</span>{% endif %}
           </div>
         </header>
         <p class="hx-sentence">{{ c.sentence }}</p>
         <ul class="hx-reasons">{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
         <p class="hx-action"><strong>{{ c.action_label }}</strong> {{ c.action_detail }}</p>
         <footer class="hx-insight-foot">
-          <div class="hx-feedback" role="group" aria-label="Was this insight useful?">
-            {% for v in verdicts %}
-            <form method="post" action="/hse/insights/{{ c.id }}/feedback">
-              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="verdict" value="{{ v }}">
-              <input type="hidden" name="site" value="{{ site }}"><input type="hidden" name="date" value="{{ day.isoformat() }}">
-              <button class="hx-pill{% if c.verdict == v %} on{% endif %}" type="submit"{% if c.verdict == v %} aria-pressed="true"{% endif %}>{{ verdict_label[v] }}</button>
-            </form>
-            {% endfor %}
-          </div>
-          <a class="hx-more" href="/hse/workers/{{ c.worker_id }}?date={{ day.isoformat() }}">Timeline</a>
+          {% if c.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ c.follow_up.status }}" aria-hidden="true"></i>{{ follow_label[c.follow_up.status] }}{% if c.follow_up.assignee %} · {{ c.follow_up.assignee }}{% endif %}</span>
+          {% else %}<span class="hx-follow none">No follow-up yet</span>{% endif %}
+          {% if c.follow_href %}<a class="hx-btn small{% if not c.follow_up %} primary{% endif %}" href="{{ c.follow_href }}">{{ 'View follow-up' if c.follow_up else 'Follow up' }}</a>
+          {% else %}<span class="hx-btn small" aria-disabled="true" title="Follow-ups are recorded on the Follow-ups page of the Sentra app.">Follow up</span>{% endif %}
         </footer>
         {% if c.source == 'model' %}<p class="hx-src">Wording drafted by AI from the reasons above.</p>{% endif %}
       </article>
@@ -89,7 +82,7 @@
       <div class="hx-stats">
         <div><b>{{ s.high_risk_today }}</b><span>High-risk tasks today</span></div>
         <div><b>{{ s.long_hours }}</b><span>Long hours this week</span></div>
-        <div><b>{{ s.open }}</b><span>Open insights</span></div>
+        <div><b>{{ s.following }}</b><span>Follow-ups in progress</span></div>
       </div>
     </section>
     <section class="hx-card hx-panel">

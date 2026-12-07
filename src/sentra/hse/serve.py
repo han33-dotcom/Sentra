@@ -47,7 +47,8 @@ def create_demo_app(path, *, today=None, reset=False):
                 'label': 'Demo · HSE manager', 'home': None, 'signout': False}, None
 
     hse.register(app, templates, gate=gate, board=lambda request, viewer: board, store=store,
-                 explainer=Explainer(store), today=lambda: today, synthetic=True)
+                 explainer=Explainer(store), today=lambda: today, synthetic=True,
+                 follow_ups=lambda request, viewer: (demo.FOLLOW_UPS, lambda code, existing: None))
 
     @app.get('/')
     def root():

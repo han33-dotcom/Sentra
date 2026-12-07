@@ -1,5 +1,4 @@
-"""Sites overview (#264), the navy home page, and the dashboard filtered to one site. Synthetic rows only."""
-import json
+"""Sites overview (#264), the home page, and the dashboard filtered to one site. Synthetic rows only."""
 import re
 from unittest.mock import patch
 
@@ -35,8 +34,10 @@ class SitesTests(EmbeddedTestCase):
         published.start()
         self.addCleanup(published.stop)
 
-    def map_data(self, text):
-        return json.loads(re.search(r'<script type="application/json" id="st-data">(.*?)</script>', text, re.S).group(1))
+    def boxes(self, text):
+        """{site id: (href, box text)} from the site boxes."""
+        found = re.findall(r'<a class="st-site" href="([^"]+)">(.*?)</a>', text, re.S)
+        return {re.search(r'site=(\w+)', href).group(1): (href, re.sub(r'<[^>]+>|\s+', ' ', body)) for href, body in found}
 
     def test_signing_in_opens_the_sites_overview_with_both_sites(self):
         self.sign_in('team@example.test')
@@ -44,28 +45,25 @@ class SitesTests(EmbeddedTestCase):
         self.assertIn('<h1>Sites overview</h1>', text)
         self.assertIn('<a class="nav-item active" href="/p/sites" aria-current="page">Sites</a>', text)
         self.assertIn(sites.SAMPLE, text)
-        self.assertIn('/static/sites.js', text)
-        for site in sites.SITES:
-            self.assertIn(f'href="/p/dashboard?site={site["id"]}"', text)
-            self.assertIn(site['name'], text)
+        self.assertNotIn('st-map', text)  # HSE merge: plain boxes, no map or script
+        self.assertNotIn('<script', text.split('<main')[1])
+        boxes = self.boxes(text)
+        for site in sites.SITES:  # no HSE store here, so the boxes keep opening the site dashboards
+            self.assertEqual(boxes[site['id']][0], f'/p/dashboard?site={site["id"]}')
+            self.assertIn(site['name'], boxes[site['id']][1])
 
     def test_sites_follow_the_device_and_count_recent_signals(self):
         self.sign_in('team@example.test')
-        data = {s['id']: s for s in self.map_data(self.client.get('/p/sites').text)}
-        fitbit, whoop = data['riverside'], data['harbor']
-        self.assertEqual({d['id'] for d in whoop['dots']}, WHOOP)
-        self.assertNotIn('p96', {d['id'] for d in fitbit['dots']})
-        self.assertEqual(fitbit['signals'], 1)
-        self.assertEqual([d['id'] for d in fitbit['dots'] if d['signals']], ['p91'])
-        self.assertEqual(whoop['signals'], 0)
+        boxes = self.boxes(self.client.get('/p/sites').text)
+        self.assertIn('1 recent signal', boxes['riverside'][1])  # p91, Fitbit
+        self.assertIn('No recent signals', boxes['harbor'][1])
+        self.assertIn(f'{len(WHOOP)} people · WHOOP', boxes['harbor'][1])
 
     def test_organization_users_see_only_their_individuals_and_counts_below_k(self):
         self.sign_in('officer@a.test')  # may see p91 individually; the others are group-only
         text = self.client.get('/p/sites').text
-        data = self.map_data(text)
-        self.assertEqual([d['id'] for s in data for d in s['dots']], ['p91'])
-        harbor = next(s for s in data if s['id'] == 'harbor')
-        self.assertTrue(harbor['people'].startswith('<') or harbor['people'] == '0')
+        harbor = re.search(r'(\S+) people · WHOOP', self.boxes(text)['harbor'][1]).group(1)
+        self.assertTrue(harbor.startswith('&lt;') or harbor == '0')
         for code in ('p92', 'p93', 'p96'):
             self.assertNotIn(f'"{code}"', text)
 

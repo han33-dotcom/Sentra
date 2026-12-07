@@ -24,13 +24,20 @@ from ..hse import engine
 from ..hse.imports import MAX_BYTES, parse, read_table
 from ..hse.logs import FITNESS_LABELS, INCIDENT_LABELS, LOGS, TASK_LABELS, TRAINING_LABELS, validate
 from ..hse.rules import ACTIONS
-from ..hse.store import VERDICTS
 from ..hse.wellbeing import RULES
 
 NAV = (('insights', 'Wellbeing Insights', '/hse/insights'), ('logs', 'HSE Logs', '/hse/logs'),
        ('health', 'Health Data', '/hse/health'))
 PRIORITY_LABEL = {'high': 'Needs attention', 'medium': 'Check today', 'low': 'Keep an eye'}
-VERDICT_LABEL = {'useful': 'Useful', 'not_relevant': 'Not relevant', 'action_taken': 'Action taken'}
+LOG_ABOUT = {  # one line per box on the HSE Logs overview
+    'workers': 'Who works where: badge, trade, subcontractor and linked wearable.',
+    'shifts': 'Hours worked, to spot long weeks and many days in a row.',
+    'tasks': 'Permits and high-risk work planned for each day.',
+    'trainings': 'Certificates and when they expire.',
+    'incidents': 'Incidents and near misses.',
+    'fitness': 'Fit, restricted or not fit for work. No medical details.',
+}
+FOLLOW_LABEL = {'open': 'Follow-up open', 'ongoing': 'Follow-up in progress', 'resolved': 'Follow-up resolved'}
 STATE_LABEL = {'doing_well': 'In line with their normal', 'below_normal': 'Below their normal',
                'learning': "Still learning this worker's normal", 'no_recent_data': 'No recent wearable data',
                'no_device': 'No wearable linked'}
@@ -242,9 +249,13 @@ async def form_fields(request):
     return {k: v[0] for k, v in parse_qs(body.decode('utf-8', 'replace')).items()}, {}
 
 
-def register(app, templates, *, gate, board, store, explainer, today, synthetic=False):
-    """Add the HSE routes. `store` may be None (not configured); `today()` gives the site's current date."""
+def register(app, templates, *, gate, board, store, explainer, today, synthetic=False, follow_ups=None):
+    """Add the HSE routes. `store` may be None (not configured); `today()` gives the site's current date.
 
+    `follow_ups(request, viewer)` gives ({wearable code: {'status', 'assignee'}} for follow-ups still open or
+    ongoing, link(code, existing) -> address or None); without it the cards offer no follow-up."""
+
+    templates.env.filters['initials'] = lambda name: ''.join(w[0] for w in (name.split()[0], name.split()[-1])).upper()         if ' ' in name.strip() else name.strip()[:3]
     templates.env.filters['nice_date'] = lambda text: date.fromisoformat(text).strftime('%a %d %b') if text else '—'
 
     def render(request, viewer, template, current, status=200, **values):
@@ -252,7 +263,7 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
         return templates.TemplateResponse(request, template, {
             'viewer': viewer, 'nav': NAV, 'current': current, 'sites': sites, 'notice': NOTICE,
             'synthetic': synthetic, 'csrf': viewer['csrf'], 'priority_label': PRIORITY_LABEL,
-            'verdict_label': VERDICT_LABEL, 'verdicts': VERDICTS, 'state_label': STATE_LABEL, **values},
+            'follow_label': FOLLOW_LABEL, 'state_label': STATE_LABEL, **values},
             status_code=status)
 
     def choose(request, viewer):
@@ -285,24 +296,15 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
             result = engine.build(store, board(request, viewer), site, day, explainer)
         except SentraError as error:
             return render(request, viewer, 'hse_message.html', 'insights', 400, message=str(error))
+        active, link = follow_ups(request, viewer) if follow_ups else ({}, lambda code, existing: None)
+        for card in result['cards']:
+            card['follow_up'] = active.get(card['code']) if card['code'] else None
+            card['follow_href'] = link(card['code'], bool(card['follow_up'])) if card['code'] else None
+        result['summary']['following'] = sum(1 for st in result['statuses']
+                                             if st['worker']['wearable_code'] in active)
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
-                      saved=request.query_params.get('saved'), today=today(), ring=ring(result['summary']),
+                      today=today(), ring=ring(result['summary']),
                       trend=trend(result['trend']), spark=spark, ring_parts=RING)
-
-    @app.post('/hse/insights/{insight_id}/feedback')
-    async def feedback(request: Request, insight_id: int):
-        viewer, refused = gate(request)
-        if refused:
-            return refused
-        form, _ = await form_fields(request)
-        if not check(form, viewer) or store is None:
-            return render(request, viewer, 'hse_message.html', 'insights', 403, message='Please send feedback from the Sentra page.')
-        try:
-            store.feedback(insight_id, form.get('verdict', ''), viewer['email'])
-        except SentraError as error:
-            return render(request, viewer, 'hse_message.html', 'insights', 400, message=str(error))
-        back = {k: form[k] for k in ('site', 'date') if form.get(k)}
-        return RedirectResponse(f'/hse/insights?{urlencode({**back, "saved": "feedback"})}#insight-{insight_id}', status_code=303)
 
     @app.get('/hse/workers/{worker_id}', response_class=HTMLResponse)
     def worker(request: Request, worker_id: int):
@@ -347,7 +349,11 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
             return refused
         if store is None:
             return not_configured(request, viewer, 'logs')
-        return logs_view(request, viewer, request.query_params.get('log', 'shifts'))
+        slug = request.query_params.get('log')
+        if slug not in LOGS:  # the overview: one box per log; a box opens that log's details
+            return render(request, viewer, 'hse_logs_home.html', 'logs', logs=LOGS, counts=store.summary(),
+                          about=LOG_ABOUT)
+        return logs_view(request, viewer, slug)
 
     def logs_view(request, viewer, slug, status=200, **values):
         log = LOGS.get(slug, LOGS['shifts'])

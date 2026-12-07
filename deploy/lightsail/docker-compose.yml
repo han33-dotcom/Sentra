@@ -18,12 +18,15 @@ services:
       SENTRA_WEB_COMMIT: ${SENTRA_WEB_COMMIT:-unknown}
       SENTRA_WEB_VIEWER_CONFIG: /run/secrets/viewer.toml
       SENTRA_WEB_PASSWORDS_FILE: /run/secrets/passwords/passwords.json
+      # HSE logs and insights (docs/hse-insights.md): a SQLite file on its own volume, kept across deploys.
+      SENTRA_WEB_HSE_DB: /var/lib/sentra-hse/hse.sqlite3
       # Only Caddy can reach this container (no published port), so its forwarded headers are trusted.
       FORWARDED_ALLOW_IPS: '*'
     volumes:
       - /etc/sentra-web/viewer.toml:/run/secrets/viewer.toml:ro
       # A folder, not the file: passwords.py replaces the file atomically, which a file mount would not see.
       - /etc/sentra-web/passwords:/run/secrets/passwords:ro
+      - hse-data:/var/lib/sentra-hse
     read_only: true
     tmpfs: [/tmp]
     healthcheck:
@@ -47,5 +50,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  hse-data:      # HSE worker register, logs and insights; kept across deploys
   caddy-data:    # HTTPS certificates; kept across deploys
   caddy-config:
