@@ -262,6 +262,7 @@ All settings are environment variables; nothing secret is committed. See `.env.e
 | `SENTRA_WEB_COMMIT` | Optional deployed commit, shown by `/health`. |
 | `SENTRA_WEB_VIEWER_CONFIG` | Path inside the container to the viewer secrets TOML. Docker Compose mounts `SENTRA_WEB_VIEWER_CONFIG_FILE` there read-only. |
 | `SENTRA_WEB_PASSWORDS_FILE` | Optional path inside the container to the hashed-password file for email sign-in (#250). Unset: only Google sign-in is offered. |
+| `SENTRA_WEB_DISPLAY_NAMES` | Optional `code=name` list (`p01=p1,p100=p3`). Pages, the board and report downloads show the name in place of the stored code; form values, links, page scripts, raw-data CSVs and the database keep the stored code. Set in `deploy/lightsail/docker-compose.yml`. Unset: stored codes are shown. |
 
 ## Run locally
 

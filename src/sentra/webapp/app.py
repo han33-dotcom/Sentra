@@ -25,7 +25,7 @@ from ..access import resolve
 from ..errors import SentraError
 from ..follow_ups import STAGE_TITLE, current_stage
 from ..viewer_data import verified_email
-from . import dashboard, embedded, explorer, followups, hse, orgpages, passwords, reportpage, sites
+from . import dashboard, embedded, explorer, followups, hse, names, orgpages, passwords, reportpage, sites
 from .pages import BY_SLUG, DETAIL, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
@@ -57,6 +57,15 @@ def google_client(settings):
     return oauth.google
 
 
+async def renamed(response, rename):
+    """The same HTML response with participant codes in its visible text shown by display name (names.py)."""
+    body = b''.join([chunk async for chunk in response.body_iterator]) if hasattr(response, 'body_iterator')         else response.body
+    text = rename(body.decode('utf-8')).encode('utf-8')
+    new = Response(text, status_code=response.status_code)
+    new.raw_headers = [(k, v) for k, v in response.raw_headers if k.lower() != b'content-length'] +         [(b'content-length', str(len(text)).encode())]
+    return new
+
+
 def create_app(settings: WebSettings | None = None, *, org_rows=None, google=None, data=None, hse_store=None,
                hse_demo=None):
     settings = settings or load_settings()
@@ -65,6 +74,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     org_rows = org_rows or (data.org_rows if data is not None else not_connected)
     google = google or google_client(settings)
     templates = Jinja2Templates(directory=HERE / 'templates')
+    rename = names.renamer(dict(settings.display_names))  # display only: p1..p10 in visible page text
     templates.env.globals['version'] = settings.commit  # a deploy changes style/script addresses, so no stale cache
     app = FastAPI(title='Sentra viewer', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.data = data
@@ -278,7 +288,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return message(request, NOT_CONNECTED, 503)
         try:
             with data.reader(access) as reader:
-                payload, name, mime = reportpage.download(data, reader, access, form, form['kind'])
+                payload, name, mime = reportpage.download(data, reader, access, form, form['kind'], rename)
         except SentraError as error:
             return message(request, str(error), 400)
         except Exception:
@@ -297,7 +307,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return message(request, NOT_CONNECTED, 503)
         try:
             with data.reader(access) as reader:
-                page, policy = embedded.document(slug, data, reader, access)
+                page, policy = embedded.document(slug, data, reader, access, rename and rename.shown)
         except SentraError as error:
             return message(request, str(error), 400)
         except Exception:
@@ -522,6 +532,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         except Exception:
             response = HTMLResponse(templates.get_template('message.html').render(title='Sentra', message=UNAVAILABLE),
                                     status_code=503)
+        if rename and response.headers.get('content-type', '').startswith('text/html'):
+            response = await renamed(response, rename)
         # Only the embedded board/reviewer documents set their own policy and framing (`embedded.view_policy`).
         own = (request.url.path.endswith('/view') and 'Content-Security-Policy' in response.headers
                and response.headers.get('X-Frame-Options') == 'SAMEORIGIN')
