@@ -171,6 +171,15 @@ def recent_signals(board, workers, as_of, days=7):
     return sorted(out, key=lambda s: (s['d'], s['name']), reverse=True)
 
 
+def signals_by_person(signals):
+    """recent_signals grouped into one entry per person, the person with the newest signal first."""
+    people = {}
+    for s in signals:  # already newest first
+        person = people.setdefault(s['worker_id'], {'worker_id': s['worker_id'], 'name': s['name'], 'days': []})
+        person['days'].append({'d': s['d'], 'flags': s['flags']})
+    return list(people.values())
+
+
 def health_rows(board, code, days=28, end=None):
     """Raw board values for the Health Data page (team operators only)."""
     person = people_by_code(board).get(code)

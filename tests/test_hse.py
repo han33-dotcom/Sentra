@@ -387,11 +387,28 @@ class DemoPagesTests(unittest.TestCase):
         self.assertIn('Nobody needs attention right now', text)
         panel = text.split('class="hx-card hx-signals"', 1)[1].split('</section>', 1)[0]
         self.assertIn('Recent signals', panel)
-        days = re.findall(r'<time datetime="([0-9-]+)"', panel)
-        self.assertTrue(days)
-        self.assertEqual(days, sorted(days, reverse=True))
-        self.assertGreaterEqual(min(days), (TODAY - timedelta(days=6)).isoformat())
+        boxes = panel.split('<article class="hx-signal-box">')[1:]
+        self.assertTrue(boxes)
+        names = [re.search(r'">([^<]+)</a>', b).group(1) for b in boxes]
+        self.assertEqual(len(names), len(set(names)))  # one box per person
+        newest = []
+        for box in boxes:
+            days = re.findall(r'<time datetime="([0-9-]+)"', box)
+            self.assertTrue(1 <= len(days) <= 3)
+            self.assertEqual(days, sorted(days, reverse=True))
+            self.assertGreaterEqual(min(days), (TODAY - timedelta(days=6)).isoformat())
+            newest.append(days[0])
+        self.assertEqual(newest, sorted(newest, reverse=True))  # the person with the newest signal first
         self.assertIn('Slept less than usual', panel)
+
+    def test_signals_group_into_one_entry_per_person(self):
+        flat = [{'worker_id': 2, 'name': 'p02', 'd': '2026-12-06', 'flags': ['rhr_up']},
+                {'worker_id': 1, 'name': 'p106', 'd': '2026-12-06', 'flags': ['hrv_down']},
+                {'worker_id': 2, 'name': 'p02', 'd': '2026-12-03', 'flags': ['short_sleep']}]
+        self.assertEqual(engine.signals_by_person(flat), [
+            {'worker_id': 2, 'name': 'p02', 'days': [{'d': '2026-12-06', 'flags': ['rhr_up']},
+                                                       {'d': '2026-12-03', 'flags': ['short_sleep']}]},
+            {'worker_id': 1, 'name': 'p106', 'days': [{'d': '2026-12-06', 'flags': ['hrv_down']}]}])
 
     def test_recent_signals_give_way_to_two_rows_of_cards(self):
         self.assertIn('class="hx-card hx-signals"', self.page_with_cards(2))
