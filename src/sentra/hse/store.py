@@ -125,6 +125,11 @@ class Store:
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO sites (id, name) VALUES (?, ?)', (site_id, name))
 
+    def rename_site(self, site_id, name):
+        """Change a site's shown name in place; its workers and logs keep pointing at the same id."""
+        with self.connect() as db:
+            db.execute('UPDATE sites SET name = ? WHERE id = ?', (name, site_id))
+
     def summary(self):
         """{log kind: (number of records, latest date or None)} for the HSE Logs overview."""
         out = {}

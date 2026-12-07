@@ -22,10 +22,12 @@ class ParseTests(unittest.TestCase):
     def test_only_visible_text_is_renamed(self):
         from sentra.webapp.names import renamer
         rename = renamer({'p100': 'p3', 'p01': 'p1'})
-        html = ('<option value="p100">p100</option><a href="/p/follow-ups?about=p100">p100, p01.</a>'
-                '<script>const id="p100";</script><p>p1000 p100-night p01x</p>')
-        self.assertEqual(rename(html), '<option value="p100">p3</option><a href="/p/follow-ups?about=p100">p3, p1.</a>'
-                                       '<script>const id="p100";</script><p>p1000 p100-night p01x</p>')
+        html = ('<option value="p100">p100</option><a href="/p/follow-ups?about=p100" title="p100: below">p100, p01.</a>'
+                '<script>const id="p100"; x.title="p100";</script><p>p1000 p100-night p01x</p>'
+                "<rect data-id='p01' aria-label='p01 on 1 Dec'/>")
+        self.assertEqual(rename(html), '<option value="p100">p3</option><a href="/p/follow-ups?about=p100" title="p3: below">p3, p1.</a>'
+                                       '<script>const id="p100"; x.title="p100";</script><p>p1000 p100-night p01x</p>'
+                                       "<rect data-id='p01' aria-label='p1 on 1 Dec'/>")
         self.assertIsNone(renamer({}))
 
     def test_settings_read_the_list(self):

@@ -6,7 +6,7 @@
     {% for tile in tiles %}<div class="nv-tile"><span>{{ tile.label }}</span><strong{% if tile.amber %} class="st-amber"{% endif %}>{{ tile.value }}</strong></div>
     {% endfor %}
   </section>
-  <p class="nv-muted st-sample">{{ sample }}{% if signals_note %} {{ signals_note }}{% endif %}{% if updated %} Board updated {{ updated }}.{% endif %}</p>
+  {% if signals_note or updated %}<p class="nv-muted st-sample">{% if signals_note %}{{ signals_note }}{% endif %}{% if updated %} Board updated {{ updated }}.{% endif %}</p>{% endif %}
 
   <div class="st-list">
     {% for site in sites %}<a class="st-site" href="{{ site.insights if hse_nav else site.href }}">

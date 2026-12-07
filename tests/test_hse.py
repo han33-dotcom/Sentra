@@ -308,7 +308,7 @@ class DemoScenarioTests(unittest.TestCase):
 class ParticipantRosterTests(unittest.TestCase):
     def test_participants_join_by_code_once_and_keep_a_recorded_name(self):
         store = Store(tempfile.mktemp(suffix='.sqlite3'))
-        store.add_site('riverside', 'Riverside Plant')
+        store.add_site('riverside', 'Site A')
         self.assertEqual(store.add_participants([('p91', 'riverside'), ('p92', 'riverside')]), 2)
         self.assertEqual(store.add_participants([('p91', 'riverside')]), 0)
         self.assertEqual({w['name'] for w in store.workers()}, {'p91', 'p92'})  # the code until a name is recorded
@@ -317,6 +317,15 @@ class ParticipantRosterTests(unittest.TestCase):
         store.add_participants([('p91', 'riverside')])
         self.assertEqual(sorted(w['name'] for w in store.workers()), ['Named Person', 'p92'])
         self.assertEqual(store.summary()['workers'], (2, None))
+
+    def test_startup_renames_existing_sites_in_place(self):
+        from sentra.webapp.app import hse_setup
+        store = Store(tempfile.mktemp(suffix='.sqlite3'))
+        store.add_site('riverside', 'Old name')
+        store.add_participants([('p91', 'riverside')])
+        hse_setup(store, demo=False)
+        self.assertEqual({s['id']: s['name'] for s in store.sites()}, {'riverside': 'Site A', 'harbor': 'Site B'})
+        self.assertEqual([w['site'] for w in store.workers()], ['riverside'])  # people stay at their site
 
     def test_live_compose_keeps_the_hse_store_on_its_own_volume(self):
         from pathlib import Path
@@ -589,7 +598,7 @@ class MainAppTests(unittest.TestCase):
         self.sign_in('team@example.test')
         page = self.client.get('/hse/insights?site=riverside')
         self.assertEqual(page.status_code, 200)
-        self.assertIn('Riverside Plant', page.text)
+        self.assertIn('Site A', page.text)
         self.assertNotIn('Synthetic demo data', page.text)
         for href in ('/p/wellness-board', '/p/follow-ups', '/p/reports', '/hse/logs', '/hse/health'):
             self.assertIn(f'href="{href}"', page.text)

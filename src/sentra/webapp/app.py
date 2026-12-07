@@ -563,9 +563,12 @@ def hse_setup(store=None, demo=None):
         store = Store(os.environ['SENTRA_WEB_HSE_DB'])
     if store is None or not demo:
         if store is not None:  # the real sites (sites.SITES, shared ids) so participants have somewhere to go
+            names = {s['id']: s['name'] for s in store.sites()}
             for site in sites.SITES:
-                if site['id'] not in {s['id'] for s in store.sites()}:
+                if site['id'] not in names:
                     store.add_site(site['id'], site['name'])
+                elif names[site['id']] != site['name']:  # renamed sites (2026-12-07: Site A, Site B)
+                    store.rename_site(site['id'], site['name'])
         return store, None
     from ..hse import demo as hse_demo  # pandas, as the processing layer; only for synthetic demo data
     today = explorer.beirut_today()

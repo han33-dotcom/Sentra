@@ -44,7 +44,7 @@ class SitesTests(EmbeddedTestCase):
         text = self.client.get('/').text
         self.assertIn('<h1>Sites overview</h1>', text)
         self.assertIn('<a class="nav-item active" href="/p/sites" aria-current="page">Sites</a>', text)
-        self.assertIn(sites.SAMPLE, text)
+        self.assertNotIn('sample values', text)
         self.assertNotIn('st-map', text)  # HSE merge: plain boxes, no map or script
         self.assertNotIn('<script', text.split('<main')[1])
         boxes = self.boxes(text)
@@ -70,7 +70,7 @@ class SitesTests(EmbeddedTestCase):
     def test_site_dashboard_shows_only_that_device(self):
         self.sign_in('team@example.test')
         text = self.client.get('/p/dashboard', params={'site': 'harbor'}).text
-        self.assertIn('<h1>Wellness dashboard · Harbor Depot</h1>', text)
+        self.assertIn('<h1>Wellness dashboard · Site B</h1>', text)
         self.assertIn('href="/p/sites">← All sites</a>', text)
         rows = set(re.findall(r'<span class="nv-code">(p9\d)</span> <span class="nv-dev', text))
         self.assertEqual(rows, WHOOP)
