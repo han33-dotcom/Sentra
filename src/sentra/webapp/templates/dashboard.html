@@ -40,7 +40,7 @@
   </section>
 
   <section class="nv-card" aria-labelledby="collected">
-    <div class="nv-head"><h2 id="collected">Data collected</h2><span>{{ first }} to {{ last }}{% if trimmed %}, from the first day with {{ k }} or more people (earlier days are in Raw data){% endif %} · a filled square is a day with processed readings</span></div>
+    <div class="nv-head"><h2 id="collected">Data collected</h2><span>{{ first }} to {{ last }}{% if trimmed %}, from the first day with {{ k }} or more people{% endif %} · a filled square is a day with processed readings</span></div>
     {% if nobody %}<p class="nv-muted">{{ nobody }}</p>{% else %}
     <div class="nv-scroll" tabindex="0" role="region" aria-label="Days with data per participant">
       <table class="nv-grid">

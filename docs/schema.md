@@ -159,6 +159,8 @@ only read them. Writes go through two security-definer functions, executable onl
 `individual` consent rules. See [follow-ups](follow-ups.md). Migration
 [021](../sql/021_team_follow_ups.sql) adds `org.open_follow_up_by_team`, the same checks without the
 officer-author rule, so a team operator can open one from Wellbeing Insights (additive).
+[022](../sql/022_follow_up_stages.sql) adds a nullable `stage` to `org.follow_up_events` (flagged, recheck,
+talk, physician, resolved) and `org.set_follow_up_stage`, which records a move as a new event (additive).
 
 ## Egress attribution (sql/013)
 

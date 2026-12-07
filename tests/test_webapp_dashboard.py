@@ -48,7 +48,7 @@ class DashboardTests(EmbeddedTestCase):
         text = self.home()
         self.assertIn('<body class="navy">', text)
         self.assertIn('<h1>Wellness dashboard</h1>', text)
-        self.assertIn('<a class="nav-item raw" href="/p/daily-activity">Raw data</a>', text)
+        self.assertNotIn('>Raw data</a>', text)  # Raw data pages are no longer in the menu
         for slug in ('wellness-board', 'follow-ups', 'reports'):
             self.assertIn(f'href="/p/{slug}"', text)
         self.assertIn('action="/logout"', text)
@@ -83,7 +83,7 @@ class DashboardTests(EmbeddedTestCase):
         expected = {(today() - timedelta(days=n)).isoformat() for n in (9, 2, 1)}
         self.assertEqual(filled, expected)
         self.assertIn(f'3/{dashboard.MIN_DAYS}', text)
-        self.assertIn('from the first day with 5 or more people (earlier days are in Raw data)', text)
+        self.assertIn('from the first day with 5 or more people', text)
 
     def test_group_trends_keep_devices_apart_and_need_k_contributors(self):
         self.sign_in('officer@a.test')  # contributors p91-p95: exactly five Fitbit people

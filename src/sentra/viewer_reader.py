@@ -176,30 +176,38 @@ class ViewerReader:
         self.reserve(page_bytes)
         self.reserve(history_bytes)
         try:
-            with self.db.transaction(), self.db.cursor(row_factory=dict_row) as cursor:
-                cursor.execute('set transaction isolation level repeatable read, read only')
-                cursor.execute(f'''select f.follow_up_id,f.org_id,f.participant_id,f.opened_by,f.opened_at,
-                  l.status,l.assignee,l.note,l.recorded_at updated_at,l.event_id latest_event_id,
-                  (select count(*) from org.follow_up_events c where c.follow_up_id=f.follow_up_id) event_count,
-                  {ended} sharing_ended
-                  from org.follow_ups f cross join lateral (select e.event_id,e.status,e.assignee,e.note,e.recorded_at
-                    from org.follow_up_events e where e.follow_up_id=f.follow_up_id
-                    order by e.event_id desc limit 1) l
-                  {'where '+' and '.join(where) if where else ''}
-                  order by {shown}='resolved',l.event_id desc limit %s''',(*values,self.FOLLOW_UP_PAGE))
-                rows=cursor.fetchall()
-                cursor.execute('''select event_id,follow_up_id,recorded_at,actor,status,assignee,note from (
-                  select e.*,row_number() over (partition by e.follow_up_id order by e.event_id desc) n
-                  from org.follow_up_events e where e.follow_up_id=any(%s)) x
-                  where n<=%s order by follow_up_id,event_id''',
-                  ([r['follow_up_id'] for r in rows],self.FOLLOW_UP_HISTORY))
-                events=cursor.fetchall()
-            return rows,events
+            try:
+                return self._follow_up_read(where, values, ended, shown, ',e.stage')
+            except psycopg.errors.UndefinedColumn:  # before migration 022: no stages yet
+                self.db.rollback()
+                return self._follow_up_read(where, values, ended, shown, ',null::text stage')
         except (psycopg.errors.UndefinedTable,psycopg.errors.InvalidSchemaName):
             self.db.rollback()
             return [],[]
         except psycopg.Error:
             raise SentraError('Viewer database request unavailable. Check project pause and viewer configuration; sensitive details omitted.') from None
+
+    def _follow_up_read(self, where, values, ended, shown, stage):
+        with self.db.transaction(), self.db.cursor(row_factory=dict_row) as cursor:
+            cursor.execute('set transaction isolation level repeatable read, read only')
+            cursor.execute(f'''select f.follow_up_id,f.org_id,f.participant_id,f.opened_by,f.opened_at,
+              l.status,l.assignee,l.note,l.recorded_at updated_at,l.event_id latest_event_id,l.stage,
+              (select count(*) from org.follow_up_events c where c.follow_up_id=f.follow_up_id) event_count,
+              {ended} sharing_ended
+              from org.follow_ups f cross join lateral (select e.event_id,e.status,e.assignee,e.note,e.recorded_at{stage}
+                from org.follow_up_events e where e.follow_up_id=f.follow_up_id
+                order by e.event_id desc limit 1) l
+              {'where '+' and '.join(where) if where else ''}
+              order by {shown}='resolved',l.event_id desc limit %s''',(*values,self.FOLLOW_UP_PAGE))
+            rows=cursor.fetchall()
+            cursor.execute(f'''select event_id,follow_up_id,recorded_at,actor,status,assignee,note,stage from (
+              select e.event_id,e.follow_up_id,e.recorded_at,e.actor,e.status,e.assignee,e.note{stage},
+              row_number() over (partition by e.follow_up_id order by e.event_id desc) n
+              from org.follow_up_events e where e.follow_up_id=any(%s)) x
+              where n<=%s order by follow_up_id,event_id''',
+              ([r['follow_up_id'] for r in rows],self.FOLLOW_UP_HISTORY))
+            events=cursor.fetchall()
+        return rows,events
 
     @safe_database
     def catalog(self):

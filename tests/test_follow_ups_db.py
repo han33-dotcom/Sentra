@@ -32,7 +32,8 @@ class FollowUpDatabaseTests(unittest.TestCase):
         cls.db = psycopg.connect(make_conninfo(URL, dbname=cls.name), autocommit=True)
         cls.db.execute("create schema audit; create table audit.participants(participant_id text primary key)")
         cls.db.execute("insert into audit.participants values ('p901'),('p902'),('p903')")
-        for name in ('007_organization_access.sql', '010_follow_ups.sql', '021_team_follow_ups.sql'):
+        for name in ('007_organization_access.sql', '010_follow_ups.sql', '021_team_follow_ups.sql',
+                     '022_follow_up_stages.sql'):
             cls.db.execute(Path('sql', name).read_text(encoding='utf-8'))
         cls.db.execute("insert into org.organizations values ('org-a','A'),('org-b','B')")
         cls.db.execute("insert into org.org_users(org_id,email,role,active) values "
@@ -132,6 +133,29 @@ class FollowUpDatabaseTests(unittest.TestCase):
         for role in ('sentra_viewer', 'sentra_collector', 'anon', 'authenticated'):
             self.assertTrue(self.refused(self.as_role, role, 'select org.open_follow_up_by_team(%s,%s,%s,%s,%s)',
                                          ('team@sentra.test', 'org-a', 'p901', OFFICER, 'x')))
+
+    def stage(self, fid, stage, actor=OFFICER, by_team=False, note='Moved on.'):
+        return self.as_role('sentra_followups', 'select org.set_follow_up_stage(%s,%s,%s,%s,%s)',
+                            (actor, fid, stage, note, by_team))
+
+    def test_stages_move_a_follow_up_with_the_matching_status(self):  # migration 022
+        fid = self.open(assignee=REVIEWER)
+        self.stage(fid, 'talk')                                                 # the officer
+        self.stage(fid, 'physician', actor=REVIEWER)                            # the current assignee
+        self.stage(fid, 'resolved', actor='team@sentra.test', by_team=True)    # a team operator
+        self.assertEqual(self.as_role('sentra_viewer', 'select actor,status,assignee,stage from org.follow_up_events '
+                                      'where follow_up_id=%s order by event_id', (fid,)),
+                         [(OFFICER, 'open', REVIEWER, None), (OFFICER, 'ongoing', REVIEWER, 'talk'),
+                          (REVIEWER, 'ongoing', REVIEWER, 'physician'),
+                          ('team@sentra.test', 'resolved', REVIEWER, 'resolved')])
+        self.assertTrue(self.refused(self.stage, fid, 'later'))
+        self.assertTrue(self.refused(self.stage, fid, 'talk', actor=OTHER))       # another organization
+        self.assertTrue(self.refused(self.stage, fid, 'talk', actor='team@sentra.test'))  # not via the team path
+        self.assertTrue(self.refused(self.stage, fid, 'talk', note=' '))
+        self.assertTrue(self.refused(self.stage, 10 ** 9, 'talk'))
+        for role in ('sentra_viewer', 'sentra_collector', 'anon', 'authenticated'):
+            self.assertTrue(self.refused(self.as_role, role, 'select org.set_follow_up_stage(%s,%s,%s,%s,%s)',
+                                         (OFFICER, fid, 'talk', 'x', False)))
 
     def test_concurrent_writes_follow_the_serialized_event_order(self):
         from psycopg.conninfo import make_conninfo

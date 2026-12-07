@@ -13,17 +13,17 @@
 <div class="hx-shell">
   <nav class="hx-side" aria-label="Sentra">
     <a class="hx-brand" href="/hse/insights">{{ mark(30, 'light') }}<span>Sentra</span></a>
+    {% for title, href in viewer.main_nav or [] if href == '/p/sites' %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% for slug, title, href in nav if slug != 'health' %}
     <a class="hx-nav{% if slug == current %} on{% endif %}" href="{{ href }}"{% if slug == current %} aria-current="page"{% endif %}>{{ title }}</a>
     {% endfor %}
-    {% for title, href in viewer.main_nav or [] %}
+    {% for title, href in viewer.main_nav or [] if href != '/p/sites' %}
     <a class="hx-nav" href="{{ href }}">{{ title }}</a>
     {% endfor %}
     {% if viewer.detail_nav or viewer.is_team %}<p class="hx-nav-label">Detail</p>{% endif %}
     {% for title, href in viewer.detail_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% if viewer.is_team %}
     <a class="hx-nav{% if current == 'health' %} on{% endif %}" href="/hse/health"{% if current == 'health' %} aria-current="page"{% endif %}>Health Data</a>
-    {% for title, href in viewer.raw_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% endif %}
     <div class="hx-side-foot">
       <p class="hx-viewer">{{ viewer.label }}</p>
