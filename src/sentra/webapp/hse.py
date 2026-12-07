@@ -314,7 +314,7 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
                       today=today(), ring=ring(result['summary']),
                       trend=trend(result['trend']), spark=spark, ring_parts=RING, signal_label=SIGNAL_LABEL,
-                      signals=engine.recent_signals(people, store.workers(site), day))
+                      signals=engine.signals_by_person(engine.recent_signals(people, store.workers(site), day)))
 
     @app.get('/hse/workers/{worker_id}', response_class=HTMLResponse)
     def worker(request: Request, worker_id: int):

@@ -72,13 +72,20 @@
     <section class="hx-card hx-signals" aria-label="Recent signals">
       <h2>Recent signals <span>last 7 days</span></h2>
       {% if signals %}
-      <ul>
-      {% for sg in signals[:12] %}
-        <li><i class="hx-dot d-below_normal" aria-hidden="true"></i><a href="/hse/workers/{{ sg.worker_id }}?date={{ day.isoformat() }}">{{ sg.name }}</a><time datetime="{{ sg.d }}">{{ sg.d|nice_date }}</time>
-          <span>{% for f in sg.flags %}<b class="hx-chip c-expiring">{{ signal_label.get(f, f) }}</b>{% endfor %}</span></li>
+      <div class="hx-signal-grid">
+      {% for person in signals %}
+        <article class="hx-signal-box">
+          <header><i class="hx-dot d-below_normal" aria-hidden="true"></i><a href="/hse/workers/{{ person.worker_id }}?date={{ day.isoformat() }}">{{ person.name }}</a>
+            <span>{{ person.days|length }} day{{ 's' if person.days|length != 1 }}</span></header>
+          <ul>
+          {% for sd in person.days[:3] %}
+            <li><time datetime="{{ sd.d }}">{{ sd.d|nice_date }}</time><span>{% for f in sd.flags %}<b class="hx-chip c-expiring">{{ signal_label.get(f, f) }}</b>{% endfor %}</span></li>
+          {% endfor %}
+          </ul>
+          {% if person.days|length > 3 %}<p class="hx-key">{% set more = person.days|length - 3 %}{{ more }} earlier day{{ 's' if more != 1 }}: open {{ person.name }} to see them.</p>{% endif %}
+        </article>
       {% endfor %}
-      </ul>
-      {% if signals|length > 12 %}<p class="hx-key">{% set more = signals|length - 12 %}{{ more }} older signal{{ 's' if more != 1 }}: open a person to see them all.</p>{% endif %}
+      </div>
       {% else %}
       <p class="hx-key">No signals at this site in the last 7 days.</p>
       {% endif %}
