@@ -205,14 +205,14 @@ class ViewDocumentTests(EmbeddedTestCase):
                 self.assertEqual(text.count(embedded.FRAME_STYLE), 1)
                 self.assertLess(text.index(embedded.FRAME_STYLE), text.index('<script'))
 
-    def test_only_the_wellness_board_takes_the_navy_colors(self):
-        # #237: the board follows the navy app; it must override its own stylesheet, so it comes after it.
+    def test_only_the_wellness_board_takes_the_app_colors(self):
+        # #237: the board follows the app's look (light since the HSE merge); the override comes after its own stylesheet.
         self.sign_in('team@example.test')
         board = self.view('wellness-board').text
-        self.assertEqual(board.count(embedded.NAVY_BOARD), 1)
-        self.assertLess(board.index('</style>'), board.index(embedded.NAVY_BOARD))
-        self.assertLess(board.index(embedded.NAVY_BOARD), board.index('<script'))
-        self.assertNotIn(embedded.NAVY_BOARD, self.view('reviewer').text)  # Raw data keeps the light design
+        self.assertEqual(board.count(embedded.LIGHT_BOARD), 1)
+        self.assertLess(board.index('</style>'), board.index(embedded.LIGHT_BOARD))
+        self.assertLess(board.index(embedded.LIGHT_BOARD), board.index('<script'))
+        self.assertNotIn(embedded.LIGHT_BOARD, self.view('reviewer').text)  # Raw data keeps the board's own design
 
     def test_shell_keeps_the_strict_policy_and_allows_only_same_origin_frames(self):
         self.sign_in('team@example.test')

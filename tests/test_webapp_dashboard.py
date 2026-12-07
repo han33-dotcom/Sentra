@@ -162,6 +162,7 @@ class DashboardTests(EmbeddedTestCase):
         for key, *_ in dashboard.MEASURES:
             text = self.client.get('/p/dashboard', params={'expand': key}).text
             self.assertIn('<h3>What this measures</h3>', text)
+            self.assertIn('<h3>How to read this chart</h3>', text)  # HSE merge: plain reading notes when expanded
             for line in dashboard.EXPLAIN[key]:
                 self.assertIn(line.replace("'", '&#39;'), text)
         self.assertNotIn('What this measures', self.home())

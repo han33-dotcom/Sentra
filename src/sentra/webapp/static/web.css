@@ -211,29 +211,10 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .nv-explain { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line2); }
 .nv-explain h3 { margin: 0 0 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--accent-ink); }
 .nv-explain p { margin: 2px 0; font-size: 13.5px; color: var(--ink); line-height: 1.5; }
-/* Sites overview (#264) */
+/* Sites overview (#264): one box per site */
 .st-amber { color: #f5a524; }
 .st-ok { color: #34d399; }
 .st-sample { margin: -4px 0 14px; font-size: 13px; }
-.st-map { position: relative; background: #070d26; border: 1px solid var(--line2); border-radius: 18px; overflow: hidden; aspect-ratio: 1000 / 560; min-height: 280px; }
-.st-map svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.st-zone-g { cursor: pointer; outline: none; transition: opacity .35s; }
-.st-zone { transition: fill-opacity .25s, stroke .25s; animation: st-march 1.2s linear infinite; }
-.st-zone-g:hover .st-zone, .st-zone-g.hot .st-zone, .st-zone-g:focus-visible .st-zone { fill-opacity: .3; stroke: #a7b4ff; }
-.st-card { transition: transform .25s; }
-.st-zone-g:hover .st-card, .st-zone-g.hot .st-card { transform: translateY(-4px); }
-.st-links { animation: st-march 1.6s linear infinite; }
-.st-sweep { animation: st-sweep 7s linear infinite; }
-.st-ping { animation: st-ping 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes st-march { to { stroke-dashoffset: -22; } }
-@keyframes st-sweep { from { transform: translateX(-200px); } to { transform: translateX(1100px); } }
-@keyframes st-ping { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.8); opacity: 0; } }
-.st-legend { position: absolute; left: 16px; bottom: 12px; display: flex; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap; transition: opacity .3s; }
-.st-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #dfe5ff; }
-.st-dot.amber { background: #f5a524; }
-.st-updated { position: absolute; right: 16px; top: 14px; font-size: 13px; color: var(--muted); transition: opacity .3s; }
-.st-compass { position: absolute; right: 16px; bottom: 12px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.1; }
-.st-map.zooming .st-legend, .st-map.zooming .st-updated { opacity: 0; }
 .st-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
 .navy a.st-site { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line2); border-radius: 14px; padding: 16px 18px; color: var(--ink); text-decoration: none; transition: border-color .2s, transform .2s; }
 .navy a.st-site:hover, .navy a.st-site.hot, .navy a.st-site:focus-visible { border-color: #4450c8; transform: translateY(-2px); }
@@ -242,7 +223,6 @@ body.navy { --bg: #050a1c; --surface: rgba(17,24,52,.72); --surface-2: rgba(28,3
 .st-site span.st-amber { color: #f5a524; }
 .st-site span.st-ok { color: #34d399; }
 .nv-site-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
-@media (prefers-reduced-motion: reduce) { .st-zone, .st-links, .st-sweep, .st-ping { animation: none; } }
 
 /* Brand identity and sign-in page (#268): values from the agreed sign-in and logo designs. The CSP allows
    only this server's fonts, so the brand fonts (Space Grotesk, Inter, IBM Plex Mono) are used when the
@@ -298,3 +278,77 @@ body.signin-page { --si-ink: #EEF0FF; --si-muted: #A3ABCF; --si-faint: #8F98C2; 
 .si-or span { flex: 1; height: 1px; background: rgba(163,171,207,.2); }
 .si-error { margin: 0; padding: 12px 14px; border-radius: 10px; background: rgba(247,123,123,.15); color: #F77B7B; font-size: 14px; }
 .si-message { max-width: 440px; margin: 14vh auto; padding: 0 24px; display: flex; flex-direction: column; gap: 22px; }
+
+/* One light app (HSE merge, 2026-12-07): the main pages share the Wellbeing Insights look. White cards, soft
+   shadows, no coloured borders; colour only marks status. Overrides the navy palette above. */
+body.navy { --bg: #f5f5f7; --surface: #ffffff; --surface-2: #f5f5f7; --ink: #1d1d1f; --muted: #6e6e73; --faint: #86868b;
+  --line: #e5e5ea; --line2: #d2d2d7; --accent: #0071e3; --accent-ink: #0066cc; --amber: #b25e00; --amber-soft: #fff4e5;
+  --red: #c4271d; --red-soft: #ffecea; --gap: #e8e8ed; --fitbit: #0a84ff; --whoop: #8e5cf7;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg); color: var(--ink); color-scheme: light;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.navy a { color: var(--accent-ink); }
+.navy :focus-visible { outline: 3px solid rgba(0,113,227,.35); outline-offset: 1px; }
+.navy .nv-layout { grid-template-columns: 232px minmax(0, 1fr); gap: 0; max-width: none; margin: 0; padding: 0; min-height: 100vh; }
+.navy .nv-side { position: sticky; top: 0; height: 100vh; border: 0; border-right: 1px solid var(--line); border-radius: 0;
+  padding: 22px 14px; gap: 2px; background: rgba(255,255,255,.72); backdrop-filter: saturate(180%) blur(20px); overflow-y: auto; }
+.navy .nv-brand { font-size: 19px; font-weight: 700; padding: 4px 10px 18px; letter-spacing: -.01em; }
+.navy .nv-brand .nv-wordmark { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.navy .nav-item { padding: 9px 12px; color: var(--ink); font-size: 15px; font-weight: 500; }
+.navy .nav-item:hover { background: #ececf0; color: var(--ink); }
+.navy .nav-item.active { background: var(--ink); color: #fff; box-shadow: none; }
+.navy .nav-item.raw { margin-top: 0; border: 0; text-align: left; }
+.nv-label-side { margin: 16px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.navy .nv-viewer { margin: auto 12px 4px; padding-top: 14px; }
+.navy .nv-signout { margin: 0 12px; }
+.navy .nv-signout button { width: auto; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; }
+.navy .nv-main { padding: 34px 44px 60px; max-width: 1180px; }
+.navy .nv-main h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 6px; }
+.navy .nv-card, .navy .nv-tile, .navy .panel { background: var(--surface); border: 0; border-radius: 18px; box-shadow: var(--shadow); }
+.navy .nv-card { padding: 22px 24px; margin-bottom: 18px; }
+.navy .nv-tile { padding: 16px 18px; }
+.navy .nv-tile span { color: var(--muted); letter-spacing: 0; text-transform: none; font-size: 13px; }
+.navy .nv-tile strong { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.navy .nv-card h3 { color: var(--faint); }
+.navy .nv-head h2 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.navy .info { background: #eef4ff; color: #1f4fa3; border: 0; border-radius: 12px; }
+.navy .button { background: var(--surface); color: var(--ink); border: 1px solid var(--line2); border-radius: 999px; padding: 7px 16px; font-weight: 500; }
+.navy .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.navy select, .navy input[type="text"], .navy textarea { background: #fff; color: var(--ink); border: 1px solid var(--line2); border-radius: 10px; }
+.navy label { color: var(--muted); font-weight: 600; font-size: 12px; }
+.navy .nv-ok { background: #eaf8ee; color: #1b7a35; }
+.navy .nv-pill.status-ongoing { color: #0058b0; background: #e8f1fd; }
+.navy .nv-pill.status-resolved { color: #1b7a35; background: #eaf8ee; }
+.navy .nv-filter a { border-color: var(--line2); color: var(--ink); }
+.navy .nv-filter a.on, .navy .nv-periods a.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.navy .nv-stages li, .navy .nv-stages li:last-child { background: var(--surface-2); border: 0; }
+.navy .nv-step { background: var(--ink); }
+.navy .nv-response, .navy .nv-explain { background: var(--surface-2); border: 0; border-radius: 12px; }
+.navy .nv-explain h3, .navy .nv-report h4 { color: var(--ink); }
+.navy .nv-pills span { border-color: var(--line2); }
+.navy .nv-pills input:checked + span { background: var(--ink); border-color: var(--ink); }
+.navy details summary { color: var(--accent-ink); }
+.navy .nv-section > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+.navy .nv-section > summary::-webkit-details-marker { display: none; }
+.navy .nv-section > summary::after { content: "Show"; font-size: 13px; font-weight: 500; color: var(--accent-ink); }
+.navy .nv-section[open] > summary::after { content: "Hide"; }
+.navy .embedded, .navy .embedded[src$="wellness-board/view"] { background: var(--bg); border: 0; border-radius: 18px; }
+.navy .nv-cell { border-radius: 4px; }
+.navy a.st-site { border: 0; box-shadow: var(--shadow); }
+.navy a.st-site:hover, .navy a.st-site.hot, .navy a.st-site:focus-visible { border: 0; box-shadow: 0 2px 4px rgba(0,0,0,.05), 0 12px 30px rgba(0,0,0,.1); }
+.navy .st-site em { margin-top: 8px; font-style: normal; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
+.navy .st-site strong { font-size: 19px; letter-spacing: -.01em; }
+.navy .st-amber, .navy .st-site span.st-amber { color: #b25e00; }
+.navy .st-ok, .navy .st-site span.st-ok { color: #1b7a35; }
+.nv-read { margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; background: var(--surface-2); }
+.nv-read h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--ink) !important; }
+.nv-read p, .nv-read li { margin: 2px 0; font-size: 14px; color: var(--ink); line-height: 1.5; }
+.nv-read ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 860px) { .navy .nv-layout { grid-template-columns: minmax(0, 1fr); }
+  .navy .nv-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px;
+    padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .navy .nv-brand { padding: 4px 8px; } .navy .nav-item { padding: 6px 10px; font-size: 14px; }
+  .navy .nv-label-side, .navy .nv-viewer { display: none; } .navy .nv-signout { margin: 0 0 0 auto; }
+  .navy .nv-main { padding: 22px 16px 40px; } .navy .nv-main h1 { font-size: 28px; } }

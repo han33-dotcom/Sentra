@@ -1,12 +1,13 @@
-"""Sites overview (#264): the navy home page, a city map with one zone per site, before the dashboards.
+"""Sites overview (#264): the home page, one simple box per site, before the dashboards.
 
 There is no site field in the data yet, so for now a site is a wearable device: the Fitbit participants form
 one site and the WHOOP participants the other. That keeps 5 people per device at each site, so the group
 charts still work on a site's dashboard. The site names and map positions are demonstration values and the
 page says so. Everything else comes from the published board with the same access decisions as the
-dashboard (`embedded.organization`): headcounts follow the k rule for organization users, and dots and signal
-counts cover only people this user may see individually. Clicking a site opens the dashboard for that site
-(`/p/dashboard?site=<id>`).
+dashboard (`embedded.organization`): headcounts follow the k rule for organization users, and signal counts
+cover only people this user may see individually. A site box opens that site's Wellbeing Insights
+(`/hse/insights?site=<id>`, same site ids) for people who can open them, otherwise its dashboard
+(`/p/dashboard?site=<id>`). The city map was removed at the HSE merge (2026-12-07).
 """
 from datetime import timedelta
 
@@ -18,13 +19,13 @@ from .embedded import organization
 from .explorer import beirut_today
 
 SLUGS = ('sites',)
-# id, display name, device, zone centre (x, y) and size (w, h) on the 1000 x 560 map
+# id (shared with the HSE sites), display name, device
 SITES = (
-    {'id': 'riverside', 'name': 'Riverside Plant', 'device': 'Fitbit', 'x': 300, 'y': 250, 'w': 200, 'h': 160},
-    {'id': 'harbor', 'name': 'Harbor Depot', 'device': 'WHOOP', 'x': 700, 'y': 250, 'w': 200, 'h': 160},
+    {'id': 'riverside', 'name': 'Riverside Plant', 'device': 'Fitbit'},
+    {'id': 'harbor', 'name': 'Harbor Depot', 'device': 'WHOOP'},
 )
 BY_ID = {site['id']: site for site in SITES}
-INTRO = 'Every site you monitor, at a glance. Choose a site to open its dashboard.'
+INTRO = 'Every site you monitor, at a glance. Choose a site to open it.'
 SAMPLE = ('Demonstration grouping: participants are grouped by wearable (Fitbit or WHOOP) and the site names are '
           'sample values.')
 
@@ -52,19 +53,16 @@ def sites(data, reader, access, query, refresh=False):
     for site in SITES:
         members = [p for p in people if site_of(p) is site]
         visible = [p for p in shown if site_of(p) is site]
-        dots = [{'id': p['id'], 'signals': flagged.get(p['id'], 0)} for p in visible]
-        total = sum(d['signals'] for d in dots)
-        cards.append({**site, 'people': count(len(members)), 'signals': total, 'dots': dots,
-                      'href': f"/p/dashboard?site={site['id']}"})
+        total = sum(flagged.get(p['id'], 0) for p in visible)
+        cards.append({**site, 'people': count(len(members)), 'signals': total,
+                      'href': f"/p/dashboard?site={site['id']}", 'insights': f"/hse/insights?site={site['id']}"})
     published = stamp(group.get('built_at'))
     tiles = [{'label': 'Sites', 'value': str(len(SITES))},
              {'label': 'Participants', 'value': count(len(enrolled))},
              {'label': 'Recent signals', 'value': str(len(recent)), 'amber': bool(recent)},
              {'label': 'Data through', 'value': latest.strftime('%d %b %Y') if latest else 'No data yet'}]
     return {'intro': INTRO, 'sample': SAMPLE, 'tiles': tiles, 'sites': cards, 'k': K_ANONYMITY,
-            'signals_note': note, 'updated': published.strftime('%d %b, %H:%M') if published else None,
-            'map': [{k: s[k] for k in ('id', 'name', 'x', 'y', 'w', 'h', 'people', 'signals', 'dots', 'href')}
-                    for s in cards]}
+            'signals_note': note, 'updated': published.strftime('%d %b, %H:%M') if published else None}
 
 
 PAGES = {'sites': sites}
