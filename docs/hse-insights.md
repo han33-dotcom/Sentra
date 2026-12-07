@@ -145,9 +145,13 @@ so thresholds can be tuned later by counting verdicts per rule.
 
 - **Wellbeing Insights** (`/hse/insights`): one screen with no scrolling on a laptop or desktop (from
   1100 × 640 px; phones and small windows scroll). Left: the top 4 insights as full cards (sentence,
-  reasons, action, feedback, a 14-day strip of the worker against their own normal), then the rest as
-  one-line rows. Right: a status ring (need attention, to watch, doing well, not enough data) with high-risk
-  tasks today, long-hours workers and open insights; bars of how many workers were below their own normal
+  reasons, action, follow-up status with a Follow up button, a 14-day strip of the worker against their own
+  normal), then the rest as one-line rows. When the cards fit on one row (0-2 cards), a **Recent signals**
+  list follows: the board's own signals (short sleep, resting heart rate or overnight heart rate higher,
+  recovery lower) for this site's workers over the last 7 days, newest first, in plain words. With two
+  rows of cards it is left out so the page stays one screen; the cards already carry each person's
+  reasons. Pages have no description under their title. Right: a status ring (need attention, to watch, doing well, not enough data) with high-risk
+  tasks today, long-hours workers and follow-ups in progress; bars of how many workers were below their own normal
   on each of the last 14 days (counts only); and every worker at the site as a coloured dot. No coloured
   card borders: colour appears only in status dots and charts. The wellness notice sits in the sidebar.
 - **Worker** (`/hse/workers/<id>`): wellbeing vs own normal over 28 days as one simple line around a

@@ -158,6 +158,19 @@ def worker_view(store, board, worker_id, as_of, days=28):
             'priority': combined['priority'] if combined else None, 'start': start, 'end': as_of}
 
 
+def recent_signals(board, workers, as_of, days=7):
+    """The board's own signals (flags) for these workers over the last `days` days, newest first."""
+    people = people_by_code(board)
+    start = (as_of - timedelta(days=days - 1)).isoformat()
+    out = []
+    for worker in workers:
+        person = people.get(worker['wearable_code']) if worker['wearable_code'] else None
+        for day in (person or {}).get('days', ()):
+            if start <= day['d'] <= as_of.isoformat() and day.get('f'):
+                out.append({'worker_id': worker['id'], 'name': worker['name'], 'd': day['d'], 'flags': list(day['f'])})
+    return sorted(out, key=lambda s: (s['d'], s['name']), reverse=True)
+
+
 def health_rows(board, code, days=28, end=None):
     """Raw board values for the Health Data page (team operators only)."""
     person = people_by_code(board).get(code)

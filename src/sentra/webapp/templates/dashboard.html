@@ -24,7 +24,6 @@
   </section>
   <p class="nv-foot">{{ footer }}</p>
   {% else %}
-  <p class="nv-intro">{{ intro }}</p>
 
   <section class="nv-strip" aria-label="Status">
     {% for tile in tiles %}<div class="nv-tile{% if tile.device %} {{ tile.device|lower }}{% endif %}"><span>{{ tile.label }}</span><strong>{{ tile.value }}</strong></div>
