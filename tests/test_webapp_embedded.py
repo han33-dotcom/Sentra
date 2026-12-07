@@ -86,19 +86,18 @@ class BoardTests(EmbeddedTestCase):
                 self.assertEqual(ids(shell.text), set())  # the shell carries captions only
                 self.assertEqual(ids(self.view('wellness-board').text), allowed)
 
-    def test_captions_match_the_streamlit_page(self):
+    def test_no_captions_under_the_title(self):
         self.sign_in('team@example.test')
         text = self.client.get('/p/wellness-board').text
-        self.assertIn('not a medical assessment. Thresholds: v0 — pending medical expert sign-off.', text)
-        self.assertIn('Latest measurement day: ' + board()['data_through'], text)
-        self.assertIn('Board published: 2026-11-07T01:30:00+02:00 · Asia/Beirut', text)
+        for gone in ('Thresholds: v0', 'Latest measurement day', 'Board published', 'calendar days old'):
+            self.assertNotIn(gone, text)
+        self.assertNotIn('class="sub"', self.view('wellness-board').text)
 
     def test_missing_board_dates_are_explicit(self):
         self.sign_in('team@example.test')
         with patch.object(EveryoneReader, '_published_board', return_value={'people': [], 'data_through': None}):
             text = self.client.get('/p/wellness-board').text
         self.assertIn('Measurement dates are unavailable', text)
-        self.assertIn('Board published: Not supplied', text)
 
     def test_read_failure_shows_the_message_and_no_frame(self):
         self.sign_in('team@example.test')
@@ -171,12 +170,6 @@ class ReviewerTests(EmbeddedTestCase):
         self.sign_in('officer@a.test')
         EveryoneReader.consents = consents({'p91': ('org-a', 'group_only', False)})
         self.assertIn(embedded.NOBODY, self.client.get('/p/reviewer').text)
-
-    def test_minute_detail_caption_points_officers_to_the_team(self):
-        self.sign_in('officer@a.test')
-        self.assertIn(embedded.DETAIL_ORG, self.client.get('/p/reviewer').text)
-        self.sign_in('team@example.test')
-        self.assertIn(embedded.DETAIL_TEAM, self.client.get('/p/reviewer').text)
 
 
 class ViewDocumentTests(EmbeddedTestCase):

@@ -26,7 +26,6 @@
     {% for title, href in viewer.raw_nav or [] %}<a class="hx-nav" href="{{ href }}">{{ title }}</a>{% endfor %}
     {% endif %}
     <div class="hx-side-foot">
-      {% block side_note %}{% endblock %}
       <p class="hx-viewer">{{ viewer.label }}</p>
       {% if viewer.signout %}
       <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="hx-link" type="submit">Sign out</button></form>
@@ -36,7 +35,6 @@
   <main class="hx-main{% block main_class %}{% endblock %}">
     {% block synthetic %}{% if synthetic %}<p class="hx-synthetic">Synthetic demo data. Every worker, site and reading on these pages is made up.</p>{% endif %}{% endblock %}
     {% block main %}{% endblock %}
-    {% block foot %}<footer class="hx-foot">{{ notice }}</footer>{% endblock %}
   </main>
 </div>
 </body>

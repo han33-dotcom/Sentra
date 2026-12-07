@@ -209,7 +209,6 @@ class DashboardTests(EmbeddedTestCase):
         text = self.home().lower()
         for word in ('diagnosed', 'disease', 'apnea', 'risk score', 'predict'):
             self.assertNotIn(word, text)
-        self.assertIn('not a medical assessment or diagnosis', text)
 
     def test_read_failure_shows_the_message_and_no_data(self):
         from sentra.shared import CapacityStop
@@ -243,7 +242,7 @@ class DashboardTests(EmbeddedTestCase):
         self.sign_in('team@example.test')
         view = self.client.get('/p/wellness-board/view').text
         self.assertRegex(view, r'<html lang="en" data-from="\d{4}-\d{2}-\d{2}">')
-        self.assertIn('the first day with 5 or more people', self.client.get('/p/wellness-board').text)
+        self.assertNotIn('the first day with 5 or more people', self.client.get('/p/wellness-board').text)  # no captions
 
     def test_trend_dates_leave_room_for_the_larger_dashboard_text(self):
         from sentra.webapp import charts

@@ -257,7 +257,7 @@ i.sw.seg-none { background: #c7c7cc; } i.sw.bar-all { background: #e5e5ea; } i.s
   .hx-main.fit .hx-today { display: flex; flex-direction: column; min-height: 0; }
   .hx-main.fit .hx-cards { flex: 1; min-height: 0; align-content: start; }
   .hx-main.fit .hx-cards.n4 { grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
-  .hx-main.fit .hx-rail { grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+  .hx-main.fit .hx-rail { grid-template-rows: auto auto minmax(0, max-content); align-content: start; min-height: 0; }
   .hx-main.fit .hx-roster { overflow: auto; }
   .hx-main.fit .hx-also { flex: none; }
   .hx-main.fit .hx-signals { flex: 0 1 auto; min-height: 0; overflow: auto; }

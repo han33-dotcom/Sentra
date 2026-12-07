@@ -161,7 +161,7 @@ class FollowUpTests(EmbeddedTestCase):
         text = self.page()
         self.assertEqual(len(self.titles(text)), 3)  # p92's follow-up is closed: sharing ended
         self.assertNotIn('<form method="post" action="/p/follow-ups', text)
-        self.assertIn(followups.TEAM_NOTE, text)
+        self.assertNotIn(followups.TEAM_NOTE, text)  # no notes under the title
         resolved = self.page(show='resolved')
         self.assertEqual(self.titles(resolved), ['2 · Participant p92'])
         self.assertIn('Sharing ended', resolved)
