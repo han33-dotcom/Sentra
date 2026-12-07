@@ -167,7 +167,8 @@ def recent_signals(board, workers, as_of, days=7):
         person = people.get(worker['wearable_code']) if worker['wearable_code'] else None
         for day in (person or {}).get('days', ()):
             if start <= day['d'] <= as_of.isoformat() and day.get('f'):
-                out.append({'worker_id': worker['id'], 'name': worker['name'], 'd': day['d'], 'flags': list(day['f'])})
+                out.append({'worker_id': worker['id'], 'name': worker['name'], 'code': worker['wearable_code'],
+                            'd': day['d'], 'flags': list(day['f'])})
     return sorted(out, key=lambda s: (s['d'], s['name']), reverse=True)
 
 
@@ -175,7 +176,8 @@ def signals_by_person(signals):
     """recent_signals grouped into one entry per person, the person with the newest signal first."""
     people = {}
     for s in signals:  # already newest first
-        person = people.setdefault(s['worker_id'], {'worker_id': s['worker_id'], 'name': s['name'], 'days': []})
+        person = people.setdefault(s['worker_id'], {'worker_id': s['worker_id'], 'name': s['name'],
+                                                    'code': s.get('code'), 'days': []})
         person['days'].append({'d': s['d'], 'flags': s['flags']})
     return list(people.values())
 

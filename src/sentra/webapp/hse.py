@@ -41,6 +41,17 @@ FOLLOW_LABEL = {'open': 'Follow-up open', 'ongoing': 'Follow-up in progress', 'r
 STATE_LABEL = {'doing_well': 'In line with their normal', 'below_normal': 'Below their normal',
                'learning': "Still learning this worker's normal", 'no_recent_data': 'No recent wearable data',
                'no_device': 'No wearable linked'}
+def signal_note(code, days, as_of):
+    """The follow-up note for a Recent signals box: the participant code and its signals in plain words."""
+    counts = {}
+    for sd in days:
+        for flag in sd['flags']:
+            counts[flag] = counts.get(flag, 0) + 1
+    parts = [f"{SIGNAL_LABEL.get(f, f).lower()} on {n} day{'s' if n != 1 else ''}" for f, n in counts.items()]
+    return (f"From Wellbeing Insights, {as_of.isoformat()}: {code} had recent signals in the last 7 days: "
+            + '; '.join(parts) + '.')[:500]
+
+
 NOTICE = ('Wellbeing indicators compare each worker with their own recent normal. They are not a medical '
           'assessment or diagnosis. Rules: ' + RULES['_status'] + '.')
 TEAM_ONLY = 'Health Data shows raw wearable readings and is for Sentra team operators only.'
@@ -311,10 +322,18 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
                 card['follow_note'] = f"From Wellbeing Insights, {day.isoformat()}: " +                     card['sentence'].replace(engine.first_name(card['name']), card['code'])
         result['summary']['following'] = sum(1 for st in result['statuses']
                                              if st['worker']['wearable_code'] in active)
+        signals = engine.signals_by_person(engine.recent_signals(people, store.workers(site), day))
+        for person in signals:  # the same follow-up stage and one-click Follow up as the cards
+            code = person['code']
+            person['follow_up'] = active.get(code) if code else None
+            person['follow_href'] = link(code, bool(person['follow_up'])) if code else None
+            person['follow_add'] = bool(open_follow_up and code and not person['follow_up'])
+            if person['follow_add']:
+                person['follow_note'] = signal_note(code, person['days'], day)
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
                       today=today(), ring=ring(result['summary']),
                       trend=trend(result['trend']), spark=spark, ring_parts=RING, signal_label=SIGNAL_LABEL,
-                      signals=engine.signals_by_person(engine.recent_signals(people, store.workers(site), day)))
+                      signals=signals)
 
     @app.get('/hse/workers/{worker_id}', response_class=HTMLResponse)
     def worker(request: Request, worker_id: int):

@@ -405,10 +405,26 @@ class DemoPagesTests(unittest.TestCase):
         flat = [{'worker_id': 2, 'name': 'p02', 'd': '2026-12-06', 'flags': ['rhr_up']},
                 {'worker_id': 1, 'name': 'p106', 'd': '2026-12-06', 'flags': ['hrv_down']},
                 {'worker_id': 2, 'name': 'p02', 'd': '2026-12-03', 'flags': ['short_sleep']}]
+        flat[0]['code'] = flat[2]['code'] = 'p02'
         self.assertEqual(engine.signals_by_person(flat), [
-            {'worker_id': 2, 'name': 'p02', 'days': [{'d': '2026-12-06', 'flags': ['rhr_up']},
-                                                       {'d': '2026-12-03', 'flags': ['short_sleep']}]},
-            {'worker_id': 1, 'name': 'p106', 'days': [{'d': '2026-12-06', 'flags': ['hrv_down']}]}])
+            {'worker_id': 2, 'name': 'p02', 'code': 'p02', 'days': [{'d': '2026-12-06', 'flags': ['rhr_up']},
+                                                                    {'d': '2026-12-03', 'flags': ['short_sleep']}]},
+            {'worker_id': 1, 'name': 'p106', 'code': None, 'days': [{'d': '2026-12-06', 'flags': ['hrv_down']}]}])
+
+    def test_every_signal_box_shows_its_follow_up_stage(self):
+        panel = self.page_with_cards(0).split('class="hx-card hx-signals"', 1)[1].split('</section>', 1)[0]
+        boxes = panel.split('<article class="hx-signal-box">')[1:]
+        for box in boxes:
+            self.assertIn('<footer class="hx-signal-foot">', box)
+            self.assertRegex(box, r'No follow-up yet|Follow-up (open|in progress)')
+        self.assertNotIn('/hse/insights/follow-up', panel)  # synthetic demo: nothing is written
+
+    def test_signal_follow_up_note_names_the_code_and_signals_in_plain_words(self):
+        from sentra.webapp.hse import signal_note
+        days = [{'d': '2026-12-06', 'flags': ['short_sleep']}, {'d': '2026-12-05', 'flags': ['short_sleep', 'hrv_down']}]
+        self.assertEqual(signal_note('p100', days, date(2026, 12, 7)),
+                         'From Wellbeing Insights, 2026-12-07: p100 had recent signals in the last 7 days: '
+                         'slept less than usual on 2 days; recovery lower on 1 day.')
 
     def test_recent_signals_give_way_to_two_rows_of_cards(self):
         self.assertIn('class="hx-card hx-signals"', self.page_with_cards(2))
@@ -422,7 +438,7 @@ class DemoPagesTests(unittest.TestCase):
                             {'id': 'p2', 'days': [{'d': '2026-12-06', 'f': ['hrv_down']}]}]}
         workers = [{'id': 1, 'name': 'p1', 'wearable_code': 'p1'}, {'id': 3, 'name': 'Hadi', 'wearable_code': None}]
         self.assertEqual(recent_signals(board, workers, date(2026, 12, 7)),
-                         [{'worker_id': 1, 'name': 'p1', 'd': '2026-12-06', 'flags': ['short_sleep']}])
+                         [{'worker_id': 1, 'name': 'p1', 'code': 'p1', 'd': '2026-12-06', 'flags': ['short_sleep']}])
 
     def test_pages_carry_no_description_under_the_title(self):
         for path in ('/hse/insights?site=riverside', '/hse/logs', '/hse/logs?log=incidents', '/hse/health'):
@@ -597,6 +613,29 @@ class MainAppTests(unittest.TestCase):
         _, access, sent_code, note = team_open.call_args.args
         self.assertEqual((access.email, sent_code, note), ('team@example.test', code, 'Check in.'))
 
+    def test_team_sees_follow_up_in_each_signal_box(self):
+        from unittest import mock
+        original = engine.build
+
+        def no_cards(*args, **kwargs):
+            result = original(*args, **kwargs)
+            result['cards'] = []
+            return result
+        def signals(board, workers, as_of, days=7):  # the main app has no board here: one synthetic signal each
+            return [{'worker_id': w['id'], 'name': w['name'], 'code': w['wearable_code'], 'd': as_of.isoformat(),
+                     'flags': ['short_sleep']} for w in workers if w['wearable_code']]
+        self.sign_in('team@example.test')
+        with mock.patch.object(engine, 'build', no_cards), mock.patch.object(engine, 'recent_signals', signals):
+            text = self.client.get('/hse/insights?site=riverside').text
+        panel = text.split('class="hx-card hx-signals"', 1)[1].split('</section>', 1)[0]
+        boxes = panel.split('<article class="hx-signal-box">')[1:]
+        self.assertTrue(boxes)
+        for box in boxes:
+            self.assertIn('action="/hse/insights/follow-up"', box)
+            code = re.search(r'name="code" value="([^"]+)"', box).group(1)
+            note = re.search(r'name="note" value="([^"]+)"', box).group(1)
+            self.assertIn(f'{code} had recent signals in the last 7 days', note)
+
     def test_team_follow_up_refuses_bad_token_unknown_person_and_shows_reasons(self):
         from unittest import mock
         from sentra.errors import SentraError
@@ -611,6 +650,17 @@ class MainAppTests(unittest.TestCase):
             reply = self.client.post('/hse/insights/follow-up', data={'csrf': token, 'code': code, 'note': 'x'})
         self.assertEqual(reply.status_code, 400)
         self.assertIn('does not currently share individual details', reply.text)
+
+    def test_reports_sit_under_detail_in_both_menus(self):
+        self.sign_in('team@example.test')
+        for path in ('/p/sites', '/hse/insights?site=riverside'):
+            text = self.client.get(path).text
+            detail = text.index('>Detail<')
+            self.assertGreater(text.index('href="/p/reports"'), detail, path)
+            self.assertLess(text.index('href="/p/follow-ups"'), detail, path)
+        self.sign_in('officer@a.test')
+        main = self.client.get('/p/sites').text
+        self.assertGreater(main.index('href="/p/reports"'), main.index('>Detail<'))
 
     def test_officer_menu_has_no_hse_links_without_demo_data(self):
         self.sign_in('officer@a.test')
