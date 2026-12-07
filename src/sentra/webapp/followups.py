@@ -98,6 +98,34 @@ def record(data, access, form):
         writer.open(access.email, access.org_id, None if about == GROUP else about, assignee, note)
 
 
+def team_open(data, access, participant, note):
+    """Open a follow-up about one participant for a Sentra team operator (Wellbeing Insights, migration 021).
+
+    It goes to the organization the participant currently shares individual details with, assigned to that
+    organization's first active officer (else reviewer). The database re-checks consent, assignee and note."""
+    if not access.is_team:
+        raise SentraError('Only Sentra team operators open follow-ups from Wellbeing Insights.')
+    if data is None:
+        raise SentraError(NOT_CONFIGURED)
+    users, consents = data.org_rows(access.email)
+    orgs = sorted({c['org_id'] for c in consents if c.get('participant_id') == participant
+                   and c.get('sharing') == 'individual' and not c.get('withdrawn') and c.get('membership_open')})
+    if not orgs:
+        raise SentraError(f'{participant} does not currently share individual details with an organization, '
+                          'so a follow-up cannot be opened.')
+    org = orgs[0]
+    officers = sorted(u['email'] for u in users if u.get('org_id') == org and u.get('active') is True
+                      and u.get('role') == 'officer')
+    choices = officers or assignees(users, org)
+    if not choices:
+        raise SentraError('That organization has no active officer or reviewer to assign the follow-up to.')
+    note = clean_note(note)
+    with data.follow_up_writer() as writer:
+        if writer is None:
+            raise SentraError(NOT_CONFIGURED)
+        writer.open_by_team(access.email, org, participant, choices[0], note)
+
+
 def update(data, reader, access, follow_up_id, form):
     """Update a visible follow-up this user may change; raises SentraError when nothing was saved."""
     item = next((i for i in load(reader, access, 'all') if i['follow_up_id'] == follow_up_id), None)
