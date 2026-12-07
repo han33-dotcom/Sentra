@@ -25,7 +25,7 @@ from ..access import resolve
 from ..errors import SentraError
 from ..viewer_data import verified_email
 from . import dashboard, embedded, explorer, followups, hse, orgpages, passwords, reportpage, sites
-from .pages import BY_SLUG, HOME, MAIN, PAGES, RAW
+from .pages import BY_SLUG, DETAIL, HOME, MAIN, PAGES, RAW
 from .data import WebData
 from .settings import WebSettings, load_settings
 
@@ -92,7 +92,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
 
     def shell(request, access, current, **values):
         viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
-        return {'pages': PAGES, 'main_pages': MAIN, 'raw_pages': RAW, 'page': current, 'viewer': viewer,
+        return {'pages': PAGES, 'main_pages': MAIN, 'raw_pages': RAW, 'detail_slugs': DETAIL, 'page': current, 'viewer': viewer,
                 'layout': 'navy.html' if current in MAIN else 'page.html', 'csrf': request.session['csrf'],
                 'explorer_slugs': explorer.VIEWS, 'nav_query': '', 'hse_nav': store is not None and hse_nav(access),
                 **values}
@@ -443,7 +443,8 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return None, message(request, 'Wellbeing Insights are for Sentra team operators for now.', 403)
         return {'email': access.email, 'is_team': access.is_team, 'can_edit': True, 'csrf': request.session['csrf'],
                 'label': 'Team view' if access.is_team else f'{access.org_id} · {access.role}', 'home': '/p/sites',
-                'signout': True, 'access': access, 'main_nav': [(p.title, f'/p/{p.slug}') for p in MAIN],
+                'signout': True, 'access': access, 'main_nav': [(p.title, f'/p/{p.slug}') for p in MAIN if p.slug not in DETAIL],
+                'detail_nav': [(p.title, f'/p/{p.slug}') for p in MAIN if p.slug in DETAIL],
                 'raw_nav': [('Raw data', f'/p/{RAW[0].slug}')]}, None
 
     def hse_board(request, viewer):

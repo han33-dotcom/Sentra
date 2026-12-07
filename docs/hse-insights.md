@@ -149,7 +149,9 @@ so thresholds can be tuned later by counting verdicts per rule.
   participant's organization ([follow-ups](follow-ups.md), migration 021), a 14-day strip of the worker against their own
   normal), then the rest as one-line rows. When the cards fit on one row (0-2 cards), a **Recent signals**
   list follows: the board's own signals (short sleep, resting heart rate or overnight heart rate higher,
-  recovery lower) for this site's workers over the last 7 days, newest first, in plain words. With two
+  recovery lower) for this site's workers over the last 7 days, one box per person, newest first, in plain
+  words. Each box shows the person's follow-up stage (open or in progress, and who has it) and the same
+  one-click Follow up as the cards; its note lists the signals by name and day count. With two
   rows of cards it is left out so the page stays one screen; the cards already carry each person's
   reasons. Pages have no description under their title. Right: a status ring (need attention, to watch, doing well, not enough data) with high-risk
   tasks today, long-hours workers and follow-ups in progress; bars of how many workers were below their own normal
