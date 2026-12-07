@@ -14,7 +14,6 @@ from datetime import date
 import secrets
 
 from ..access import K_ANONYMITY
-from ..curated import stamp
 from ..organization import is_number, team_scope, valid_days
 from ..processing.board import FIELDS, render as render_board
 from ..reviewer.live import payload, render as render_reviewer
@@ -27,9 +26,6 @@ FONTS = 'https://fonts.googleapis.com'
 FONT_FILES = 'https://fonts.gstatic.com'
 NOBODY = ('No participant with published days has shared individual details with you. Group figures still appear '
           'when enough people contribute.')
-DETAIL_TEAM = ('Minute-level detail loads on request: open Sleep or Daily activity, choose the person and day, '
-               'then Load selected data.')
-DETAIL_ORG = 'Minute-level detail stays with Sentra team operators.'
 
 
 def view_policy(nonce, slug):
@@ -109,20 +105,11 @@ def board(data, reader, access, refresh=False):
     """`wellness_board`: the published board with only people this user may see individually, and its captions."""
     shown = data.board(reader, access, refresh=refresh)
     latest = civil_day(shown.get('data_through'))
-    published = stamp(shown.get('built_at'))
     since = collecting_since(shown.get('people') or ())
-    captions = ["Wellness indicators against each person's own recent pattern; not a medical assessment. "
-                f'Thresholds: {shown.get("thresholds_status") or "v0 — pending medical expert sign-off"}.']
-    if since:
-        captions.append(f'The day-by-day view and trends start on {since}, the first day with {K_ANONYMITY} or more '
-                        'people; earlier days stay on the Raw data pages.')
-    return shown, {
-        'since': since,
-        'captions': captions,
-        'freshness': freshness(date.fromisoformat(latest) if latest else None, beirut_today()),
-        'after': ['Board published: ' + (published.isoformat() + ' · Asia/Beirut' if published else 'Not supplied')
-                  + '. Publication time is separate from measurement dates. Reloading checks the published board.'],
-    }
+    # No captions under the title (user request, 2026-12-07); only a missing or future measurement date is said.
+    _, notice = freshness(date.fromisoformat(latest) if latest else None, beirut_today())
+    routine = notice is not None and latest is not None and notice[0] == 'info'  # merely days old: the board says so
+    return shown, {'since': since, 'alert': None if notice is None or routine else notice}
 
 
 def organization(data, reader, access, refresh=False):
@@ -154,7 +141,7 @@ def reviewer(data, reader, access, refresh=False):
     value = payload(board=group, people=people, group_people=group_people,
                     contributors=access.group_contributors(scope),
                     catalog=[r for r in catalog if r['participant_id'] in shown], today=beirut_today(), viewer=viewer)
-    return value, {'info': None if people else NOBODY, 'after': [DETAIL_TEAM if access.is_team else DETAIL_ORG]}
+    return value, {'info': None if people else NOBODY}
 
 
 def document(slug, data, reader, access):

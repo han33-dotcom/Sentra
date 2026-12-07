@@ -22,7 +22,6 @@
     {% if expanded.read %}<div class="nv-read"><h3>How to read this chart</h3>{% for line in expanded.read %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
     {% if expanded.chart %}{{ expanded.chart }}{% else %}<p class="nv-muted">Not shown for this period. A group figure needs {{ expanded.k }} or more people on the same device with this reading on the same day, and that has not happened in these days.</p>{% endif %}
   </section>
-  <p class="nv-foot">{{ footer }}</p>
   {% else %}
 
   <section class="nv-strip" aria-label="Status">
@@ -73,6 +72,5 @@
     {{ signal_list(archive) }}
   </details>{% endif %}
 
-  <p class="nv-foot">{{ footer }}</p>
   {% endif %}
 {% endblock %}

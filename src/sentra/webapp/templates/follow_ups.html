@@ -38,7 +38,7 @@
     <button type="submit" class="button primary">Record follow-up</button>
   </form>
 </section>
-{% elif role_note %}<p class="caption">{{ role_note }}</p>{% endif %}
+{% endif %}
 
 <nav class="nv-filter" aria-label="Show">
   {% for key, label in filters.items() %}<a href="/p/follow-ups?show={{ key }}"{% if key == show %} aria-current="true" class="on"{% endif %}>{{ label }}</a>{% endfor %}
@@ -82,5 +82,4 @@
 {% endfor %}
 {% endif %}
 {% endif %}
-{% if intro %}<p class="nv-foot">{{ intro }}</p>{% endif %}
 {% endblock %}

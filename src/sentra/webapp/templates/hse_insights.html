@@ -1,8 +1,6 @@
 {% extends "hse_base.html" %}
 {% block main_class %} fit{% endblock %}
 {% block synthetic %}{% endblock %}
-{% block foot %}<footer class="hx-foot hx-foot-narrow">{{ notice }}</footer>{% endblock %}
-{% block side_note %}<p class="hx-side-note">{{ notice }}</p>{% endblock %}
 {% block main %}
 {% set s = result.summary %}
 {% set shown = result.cards[:4] %}{% set rest = result.cards[4:] %}

@@ -13,7 +13,6 @@
 <section class="hx-grid2 logs">
   <div class="hx-card">
     <h2>Add {{ 'a' if log.singular[0] not in 'aeiou' else 'an' }} {{ log.singular }}</h2>
-    <p class="hx-sub">{{ log.hint }}</p>
     {% set values = form_values or {} %}{% set errs = form_errors or {} %}
     {% if errs %}<p class="hx-error" role="alert">Please fix the highlighted fields.</p>{% endif %}
     <form class="hx-form" method="post" action="/hse/logs/{{ log.slug }}/add">
