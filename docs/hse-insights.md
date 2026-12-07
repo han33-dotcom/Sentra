@@ -143,14 +143,33 @@ so thresholds can be tuned later by counting verdicts per rule.
 
 ### Pages (light design)
 
-- **Wellbeing Insights** (`/hse/insights`): site strip (doing well, to watch, need attention, high-risk
-  tasks today, open insights), filters (site, date), 3–7 ranked cards with feedback buttons.
+- **Wellbeing Insights** (`/hse/insights`): one screen with no scrolling on a laptop or desktop (from
+  1100 × 640 px; phones and small windows scroll). Left: the top 4 insights as full cards (sentence,
+  reasons, action, feedback, a 14-day strip of the worker against their own normal), then the rest as
+  one-line rows. Right: a status ring (need attention, to watch, doing well, not enough data) with high-risk
+  tasks today, long-hours workers and open insights; bars of how many workers were below their own normal
+  on each of the last 14 days (counts only); and every worker at the site as a coloured dot. No coloured
+  card borders: colour appears only in status dots and charts. The wellness notice sits in the sidebar.
 - **Worker** (`/hse/workers/<id>`): wellbeing vs own normal over 28 days as one simple line around a
   "their normal" band, with shifts, high-risk tasks and incidents on the same timeline. No raw numbers.
 - **Health Data** (`/hse/health`): the raw board values per worker. The only page with numbers. Team
   operators only, as with the existing raw-data pages.
 - **HSE Logs** (`/hse/logs`): a form per log type, CSV/Excel import with row-level errors, a template
   per log type.
+
+### One app (merged with the deployed pages)
+
+The deployed main pages stay as they are in content (Sites, Dashboard, Wellness board, Follow-ups,
+Reports, Raw data) and take the same light look: white cards, soft shadows, no coloured borders, the
+system font. One sidebar on every page: Wellbeing Insights, HSE Logs, then the deployed pages, then
+"Detail" (Health Data, Raw data). The HSE links appear only for people allowed to open them (team
+operators; officers only when demo data is on). The Wellness board keeps its own page and is re-coloured
+by `embedded.LIGHT_BOARD`. The Sites map stays a dark night-map, as a feature picture.
+
+Expanded views explain themselves in plain words for a manager with no medical background: each Reports
+preview section opens with "How to read this" (`reportpage.READ`), and each expanded Dashboard chart has
+"How to read this chart" (`dashboard.READ_CHART`) under "What this measures". The downloads (PDF and
+Markdown) are unchanged.
 
 ### Demo data
 

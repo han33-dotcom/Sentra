@@ -305,6 +305,30 @@ class DemoScenarioTests(unittest.TestCase):
         self.assertEqual(self.store.feedback_summary()[card['factors'][0]['rule']]['useful'], 1)
 
 
+class ChartTests(unittest.TestCase):
+    def test_site_trend_counts_only_days_with_a_reading(self):
+        people = {'a': {'days': [{'d': '2026-12-06', 'sleep_z': -2.0, 'rhr_z': 0, 'hrv_z': 0,
+                                  'sleep_b': 400, 'rhr_b': 60, 'hrv_b': 50}]}}
+        workers = [{'wearable_code': 'a'}, {'wearable_code': None}, {'wearable_code': 'gone'}]
+        out = engine.site_trend(people, workers, date(2026, 12, 7), days=3)
+        self.assertEqual([p['d'] for p in out], ['2026-12-05', '2026-12-06', '2026-12-07'])
+        self.assertEqual([(p['with_data'], p['below']) for p in out], [(0, 0), (1, 1), (0, 0)])
+
+    def test_svg_helpers_carry_no_readings(self):
+        from sentra.webapp import hse as page
+        summary = {'need_attention': 2, 'to_watch': 1, 'doing_well': 6, 'learning': 1}
+        ring = page.ring(summary)
+        self.assertIn('>10</text>', ring)
+        self.assertEqual(ring.count('<circle class="seg-'), 5)  # track + four groups
+        bars = page.trend([{'d': '2026-12-06', 'with_data': 4, 'below': 1}, {'d': '2026-12-07', 'with_data': 0, 'below': 0}])
+        self.assertIn('1 of 4 below their normal', bars)
+        self.assertIn('no wearable data', bars)
+        self.assertEqual(page.spark([]), '')
+        strip = page.spark([{'score': -2.0, 'below': True}, {'score': None, 'below': False}, {'score': 1.0, 'below': False}])
+        self.assertIn('spark-bar below', strip)
+        self.assertIn('spark-none', strip)
+
+
 class DemoPagesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -321,6 +345,17 @@ class DemoPagesTests(unittest.TestCase):
         self.assertIn('Wellbeing Insights', page.text)
         self.assertIn('Synthetic demo data', page.text)
         self.assertNotRegex(page.text, r'bpm|HRV|\bms\b|Resting HR|z-score')
+
+    def test_insights_page_is_one_screen_with_charts_and_no_coloured_borders(self):
+        text = self.client.get('/hse/insights?site=riverside').text
+        self.assertIn('class="hx-main fit"', text)
+        for chart in ('<svg class="ring"', '<svg class="trend"', '<svg class="spark"'):
+            self.assertIn(chart, text)
+        self.assertLessEqual(text.count('class="hx-card hx-insight"'), 4)  # the rest are one-line rows
+        self.assertIn('Also keep an eye on', text)
+        self.assertNotRegex(text, r'hx-insight p-|hx-tile (good|watch|alert)')
+        css = self.client.get('/static/hse.css').text
+        self.assertNotRegex(css, r'border-(left|top):\s*\d+px solid var\(--(alert|watch|good)\)')
 
     def test_worker_page_has_the_overlay_and_no_raw_numbers(self):
         page = self.client.get('/hse/workers/1')
@@ -379,13 +414,22 @@ class MainAppTests(unittest.TestCase):
         self.sign_in('officer@a.test')
         self.assertEqual(self.client.get('/hse/insights').status_code, 403)
 
-    def test_team_sees_insights_and_navy_menu_links_them(self):
+    def test_team_sees_insights_and_one_menu_links_every_page(self):
         self.sign_in('team@example.test')
         page = self.client.get('/hse/insights?site=riverside')
         self.assertEqual(page.status_code, 200)
         self.assertIn('Riverside Plant', page.text)
         self.assertNotIn('Synthetic demo data', page.text)
-        self.assertIn('href="/hse/insights"', self.client.get('/p/sites').text)
+        for href in ('/p/wellness-board', '/p/follow-ups', '/p/reports', '/hse/logs', '/hse/health'):
+            self.assertIn(f'href="{href}"', page.text)
+        main = self.client.get('/p/sites').text
+        for href in ('/hse/insights', '/hse/logs', '/hse/health'):
+            self.assertIn(f'href="{href}"', main)
+
+    def test_officer_menu_has_no_hse_links_without_demo_data(self):
+        self.sign_in('officer@a.test')
+        main = self.client.get('/p/sites').text
+        self.assertNotIn('href="/hse/', main)
 
 
 if __name__ == '__main__':

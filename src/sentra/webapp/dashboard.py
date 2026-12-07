@@ -58,6 +58,12 @@ EXPLAIN = {
     'spo2': ('How much oxygen the blood carries during sleep. Only WHOOP provides this reading here.',
              'Values stay within a narrow band; small night-to-night changes are normal.'),
 }
+# "How to read this chart" on the expanded chart (HSE merge): what the lines and ticks mean, in plain words.
+READ_CHART = ('Each line is the typical (middle) value of one wearable type for that day. Fitbit and WHOOP are '
+              'drawn separately because they measure in slightly different ways.',
+              "The grey ticks show the group's usual level. A line far from its ticks means the group as a whole was "
+              'different from usual that day; it says nothing about any one person.',
+              'Gaps mean too few people had a reading that day, so nothing is shown rather than a guess.')
 INTRO = ("Wellness information from participants' own wearables, compared with each person's usual pattern. "
          'Not a medical assessment or diagnosis.')
 RESPONSE = ('What to do: recheck the readings and talk with the person; if a '
@@ -180,7 +186,8 @@ def expanded(people, key, end, query):
         period = PERIODS[0]
     days = window(end, period)
     value = card(people, measure, days, height=360, label_gap=60)
-    value.update(explain=EXPLAIN.get(key, ()), period=period, periods=PERIODS, first=label(days[0]), last=label(days[-1]))
+    value.update(explain=EXPLAIN.get(key, ()), read=READ_CHART, period=period, periods=PERIODS, first=label(days[0]),
+                 last=label(days[-1]))
     return value
 
 

@@ -50,6 +50,7 @@
   <div class="nv-report-head">{{ render(header) }}</div>
   {% for section in sections %}<details class="nv-section"{% if section.open %} open{% endif %}>
     <summary>{{ section.title }}</summary>
+    {% if section.read %}<div class="nv-read"><h3>How to read this</h3>{% for line in section.read %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
     {{ render(section.blocks) }}
   </details>{% endfor %}
 </article>

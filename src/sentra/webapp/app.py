@@ -94,7 +94,7 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
         viewer = 'Team view' if access.is_team else f'{access.org_id} · {access.role}'
         return {'pages': PAGES, 'main_pages': MAIN, 'raw_pages': RAW, 'page': current, 'viewer': viewer,
                 'layout': 'navy.html' if current in MAIN else 'page.html', 'csrf': request.session['csrf'],
-                'explorer_slugs': explorer.VIEWS, 'nav_query': '', **values}
+                'explorer_slugs': explorer.VIEWS, 'nav_query': '', 'hse_nav': hse_nav(access), **values}
 
     def page(request, current):
         access, refused = decide(request)
@@ -430,15 +430,20 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     # organization yet, so the pages are for team operators; with synthetic demo data officers may open them too.
     store, demo_board = hse_setup(hse_store, hse_demo)
 
+    def hse_nav(access):
+        """The HSE pages in the main menu, for the people allowed to open them."""
+        return access.is_team or (demo_board is not None and access.role == 'officer')
+
     def hse_gate(request):
         access, refused = decide(request)
         if refused:
             return None, refused
-        if not (access.is_team or (demo_board is not None and access.role == 'officer')):
+        if not hse_nav(access):
             return None, message(request, 'Wellbeing Insights are for Sentra team operators for now.', 403)
         return {'email': access.email, 'is_team': access.is_team, 'can_edit': True, 'csrf': request.session['csrf'],
                 'label': 'Team view' if access.is_team else f'{access.org_id} · {access.role}', 'home': '/p/sites',
-                'signout': True, 'access': access}, None
+                'signout': True, 'access': access, 'main_nav': [(p.title, f'/p/{p.slug}') for p in MAIN],
+                'raw_nav': [('Raw data', f'/p/{RAW[0].slug}')]}, None
 
     def hse_board(request, viewer):
         if demo_board is not None:

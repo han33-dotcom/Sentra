@@ -57,6 +57,25 @@ def report(data, reader, access, query, refresh=False):
 
 
 OPEN_SECTIONS = 2  # the preview opens Participation and Group summary; the rest start collapsed
+# "How to read this" for each section of the on-page preview (HSE merge): plain words for a manager with no
+# medical background. Wellness wording only; it explains the report's own terms and adds no figures.
+READ = {
+    'Participation': ('Enrolled: people signed up. Connected: people whose wearable account is linked.',
+                      'Recently contributing: people whose wearable sent data in the last few days. Assessable: '
+                      'people with enough recent days to be compared with their own usual pattern.'),
+    'Group summary': ('One typical value for the whole group. "Median" means the middle value: half the people '
+                      'are above it and half below, so one unusual person does not move it.',
+                      'Contributors is how many people it is based on. Small groups are not shown, to protect privacy.'),
+    'Group trends': ("How the group's typical value moved over the period: its lowest and highest day.",
+                     'Days with too few people are left out rather than guessed.'),
+    'Individuals': ("Usual (own baseline) is that person's typical level over the previous four weeks. The "
+                    'report compares each person only with themselves, never with other people.',
+                    '"Typical difference" is how far this period sat from their usual. "Rule checked / met" counts '
+                    'the days that could be checked and the days a wellness signal appeared.'),
+    'Follow-ups': ('How many follow-up conversations are open, ongoing or resolved. The notes themselves are '
+                   'kept out of reports.',),
+    'Limitations': ('What the data cannot tell you. Missing days stay missing; nothing is filled in.',),
+}
 
 
 def sections(items):
@@ -66,7 +85,8 @@ def sections(items):
     header, grouped = [], []
     for block in items:
         if block[0] == 'h2':
-            grouped.append({'title': block[1], 'blocks': [], 'open': len(grouped) < OPEN_SECTIONS})
+            grouped.append({'title': block[1], 'blocks': [], 'open': len(grouped) < OPEN_SECTIONS,
+                            'read': READ.get(block[1], ())})
         elif grouped:
             grouped[-1]['blocks'].append(block)
         else:

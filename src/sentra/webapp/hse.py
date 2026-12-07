@@ -10,6 +10,7 @@ viewer: {'email', 'is_team', 'can_edit', 'csrf', 'label', 'home'}
 Raw readings appear only on Health Data, and only for team operators.
 """
 from datetime import date, timedelta
+import math
 from email import policy
 from email.parser import BytesParser
 import secrets
@@ -147,6 +148,83 @@ def chart(timeline):
     return ''.join(parts)
 
 
+RING = (('need_attention', 'Need attention', 'seg-alert'), ('to_watch', 'To watch', 'seg-watch'),
+        ('doing_well', 'Doing well', 'seg-good'), ('learning', 'Not enough data', 'seg-none'))
+
+
+def ring(summary):
+    """Status ring for one site: how many workers are in each group. Counts only, no readings."""
+    total = sum(summary[key] for key, _, _ in RING)
+    r, size = 46, 120
+    length = 2 * math.pi * r
+    parts = [f'<svg class="ring" viewBox="0 0 {size} {size}" role="img" aria-label="'
+             + ', '.join(f'{summary[k]} {label.lower()}' for k, label, _ in RING) + '">',
+             f'<circle class="seg-track" cx="60" cy="60" r="{r}"/>']
+    offset = 0.0
+    for key, label, css in RING:
+        share = summary[key] / total if total else 0
+        if share:
+            gap = 2.5 if share < 1 else 0
+            dash = max(share * length - gap, 0.1)
+            parts.append(f'<circle class="{css}" cx="60" cy="60" r="{r}" stroke-dasharray="{dash:.2f} {length:.2f}" '
+                         f'stroke-dashoffset="{-offset:.2f}" transform="rotate(-90 60 60)"><title>{summary[key]} {label.lower()}</title></circle>')
+        offset += share * length
+    parts.append(f'<text class="ring-num" x="60" y="62" text-anchor="middle">{total}</text>'
+                 '<text class="ring-cap" x="60" y="80" text-anchor="middle">workers</text></svg>')
+    return ''.join(parts)
+
+
+def trend(points):
+    """Bars per day: workers with wearable data (light) and how many were below their own normal (dark)."""
+    width, height, bottom, left = 360, 150, 22, 4
+    top = 8
+    n = max(len(points), 1)
+    step = (width - left) / n
+    most = max([p['with_data'] for p in points] + [1])
+    scale = (height - bottom - top) / most
+    parts = [f'<svg class="trend" viewBox="0 0 {width} {height}" role="img" '
+             'aria-label="Workers below their own normal, per day, over the last two weeks">']
+    for i, p in enumerate(points):
+        x = left + i * step + step * 0.18
+        w = step * 0.64
+        day = date.fromisoformat(p['d'])
+        base = height - bottom
+        tip = f"{day:%a %d %b}: {p['below']} of {p['with_data']} below their normal" if p['with_data'] else f'{day:%a %d %b}: no wearable data'
+        h_all = max(p['with_data'] * scale, 3)
+        parts.append(f'<g><title>{tip}</title><rect class="bar-all" x="{x:.1f}" y="{base - h_all:.1f}" width="{w:.1f}" height="{h_all:.1f}" rx="4"/>')
+        if p['below']:
+            h = p['below'] * scale
+            parts.append(f'<rect class="bar-below" x="{x:.1f}" y="{base - h:.1f}" width="{w:.1f}" height="{h:.1f}" rx="4"/>')
+        parts.append('</g>')
+        if i in (0, n // 2, n - 1):
+            parts.append(f'<text class="tl-axis" x="{x + w / 2:.1f}" y="{height - 6}" text-anchor="middle">{day:%d %b}</text>')
+    parts.append('</svg>')
+    return ''.join(parts)
+
+
+def spark(points):
+    """Tiny 14-day strip for a card: one bar per day, taller when further from their normal. No numbers."""
+    if not points:
+        return ''
+    width, height = 112, 28
+    step = width / len(points)
+    mid = height / 2
+    parts = [f'<svg class="spark" viewBox="0 0 {width} {height}" aria-hidden="true">',
+             f'<line class="spark-mid" x1="0" x2="{width}" y1="{mid}" y2="{mid}"/>']
+    for i, p in enumerate(points):
+        x = i * step + step * 0.2
+        if p.get('score') is None:
+            parts.append(f'<circle class="spark-none" cx="{x + step * 0.3:.1f}" cy="{mid}" r="1.3"/>')
+            continue
+        v = max(-3, min(3, p['score'])) / 3 * (mid - 2)
+        h = max(abs(v), 2)
+        y = mid - h if v > 0 else mid
+        parts.append(f'<rect class="spark-bar{" below" if p["below"] else ""}" x="{x:.1f}" y="{y:.1f}" '
+                     f'width="{step * 0.6:.1f}" height="{h:.1f}" rx="1.5"/>')
+    parts.append('</svg>')
+    return ''.join(parts)
+
+
 async def form_fields(request):
     """Urlencoded or multipart form fields; files as (filename, bytes). Standard library only."""
     body = await request.body()
@@ -208,7 +286,8 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
         except SentraError as error:
             return render(request, viewer, 'hse_message.html', 'insights', 400, message=str(error))
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
-                      saved=request.query_params.get('saved'), today=today())
+                      saved=request.query_params.get('saved'), today=today(), ring=ring(result['summary']),
+                      trend=trend(result['trend']), spark=spark, ring_parts=RING)
 
     @app.post('/hse/insights/{insight_id}/feedback')
     async def feedback(request: Request, insight_id: int):

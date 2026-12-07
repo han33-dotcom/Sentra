@@ -5,12 +5,15 @@
 {% block body %}
 <div class="nv-layout">
   <nav class="nv-side" aria-label="Sentra">
-    <div class="nv-brand">{{ mark(34) }}<span><span class="nv-wordmark">sentra</span><small>Wellness monitoring</small></span></div>
-    <p class="nv-viewer">{{ viewer }}</p>
+    <div class="nv-brand">{{ mark(30, 'light') }}<span><span class="nv-wordmark">Sentra</span></span></div>
+    {% if hse_nav %}<a class="nav-item" href="/hse/insights">Wellbeing Insights</a>
+    <a class="nav-item" href="/hse/logs">HSE Logs</a>{% endif %}
     {% for item in main_pages %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
     {% endfor %}
-    <a class="nav-item insights" href="/hse/insights">Wellbeing Insights</a>
+    {% if hse_nav %}<p class="nv-label-side">Detail</p>
+    <a class="nav-item" href="/hse/health">Health Data</a>{% endif %}
     <a class="nav-item raw" href="/p/{{ raw_pages[0].slug }}">Raw data</a>
+    <p class="nv-viewer">{{ viewer }}</p>
     <form method="post" action="/logout" class="nv-signout">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit">Sign out</button>

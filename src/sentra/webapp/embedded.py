@@ -52,20 +52,24 @@ def fit_frame(page):
     return page.replace('<style>', FRAME_STYLE + '<style>', 1)
 
 
-# The Wellness board sits in the navy app (#237), so it takes the app's colors. The board reads every color,
+# The Wellness board sits in the main app (#237), so it takes the app's light look. The board reads every color,
 # its charts included, from these variables; `:root:root:root` outranks its own light and dark themes. Only
-# colors change: the statuses keep their meaning (green, amber, red) and nothing else in the board moves.
-NAVY_BOARD = ('<style>:root:root:root{--bg:#0b1230;--surface:#131c45;--ink:#eef1ff;--muted:#9aa4c9;'
-              '--line:rgba(129,140,248,.22);--soft:rgba(129,140,248,.12);--none:#1c2448;'
-              '--good:#3fd69a;--warn:#f6b74c;--crit:#f77b7b;color-scheme:dark}'
-              'html,body{background:var(--bg)}</style>')
+# look changes (colours, font, card corners, no coloured card borders): the statuses keep their meaning (green, amber, red)
+# and nothing in the board moves.
+LIGHT_BOARD = ('<style>:root:root:root{--bg:#f5f5f7;--surface:#fff;--ink:#1d1d1f;--muted:#6e6e73;'
+               '--line:#e5e5ea;--soft:#f2f2f7;--none:#e8e8ed;--good:#34c759;--warn:#ff9f0a;--crit:#ff3b30;'
+               '--body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;'
+               '--display:var(--body);color-scheme:light}'
+               'html,body{background:var(--bg);-webkit-font-smoothing:antialiased}'
+               '.card,.panel{border:0;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06)}'
+               '.asof,.seg,.chip{border-radius:999px}h1{font-weight:700;letter-spacing:-.02em}</style>')
 
 
-def navy(page):
-    """Add NAVY_BOARD just after the board's own stylesheet, so it wins."""
+def light(page):
+    """Add LIGHT_BOARD just after the board's own stylesheet, so it wins: the app's light look, no coloured borders."""
     if '</style>' not in page:
         raise ValueError('embedded page must have a stylesheet')
-    return page.replace('</style>', '</style>' + NAVY_BOARD, 1)
+    return page.replace('</style>', '</style>' + LIGHT_BOARD, 1)
 
 
 READINGS = frozenset(k for k in FIELDS if not k.endswith(('_b', '_z')))  # measured values, not baselines or scores
@@ -158,7 +162,7 @@ def document(slug, data, reader, access):
     nonce = secrets.token_urlsafe(18)
     if slug == 'wellness-board':
         shown, values = board(data, reader, access)
-        page = navy(from_day(render_board(shown), values['since']))
+        page = light(from_day(render_board(shown), values['since']))
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])
     return with_nonce(fit_frame(page), nonce), view_policy(nonce, slug)

@@ -57,7 +57,8 @@ def build(store, board, site, as_of, explainer, *, save=True):
         items.append({**item, 'action_label': ACTIONS[item['action']],
                       'action_detail': text.get('action_detail', '').replace('{name}', name),
                       'name': worker['name'], 'trade': worker['trade'], 'subcontractor': worker['subcontractor'],
-                      'streak': wellbeing.get('streak', 0), 'wellbeing': wellbeing})
+                      'streak': wellbeing.get('streak', 0), 'wellbeing': wellbeing,
+                      'spark': series(person, as_of, 14) if person else []})
     if save:
         store.clear_insights(site, as_of.isoformat(), [i['worker_id'] for i in items])
     items.sort(key=rank_key)
@@ -83,10 +84,30 @@ def build(store, board, site, as_of, explainer, *, save=True):
         'high_risk_today': high_risk_today,
         'open': sum(1 for i in items if i['verdict'] not in ('action_taken', 'not_relevant')),
         'workers': len(workers),
+        'long_hours': sum(1 for s in statuses
+                          if s['context']['hours']['hours_week'] >= RULES['hours']['long_week_hours']
+                          or s['context']['hours']['consecutive_days'] > RULES['hours']['max_consecutive_days']),
     }
     data_days = [s['wellbeing'].get('data_through') for s in statuses if s['wellbeing'].get('data_through')]
     return {'cards': cards, 'more': len(items) - len(cards), 'summary': summary, 'statuses': statuses,
-            'data_through': max(data_days) if data_days else None}
+            'data_through': max(data_days) if data_days else None,
+            'trend': site_trend(people, workers, as_of)}
+
+
+def site_trend(people, workers, as_of, days=14):
+    """Per day: workers with a usable reading and how many of them were below their own normal.
+
+    Counts only, for the site chart; days without a reading count for nobody (never as fine)."""
+    out = [{'d': (as_of - timedelta(days=days - 1 - i)).isoformat(), 'with_data': 0, 'below': 0} for i in range(days)]
+    for worker in workers:
+        person = people.get(worker['wearable_code']) if worker['wearable_code'] else None
+        if person is None:
+            continue
+        for slot, point in zip(out, series(person, as_of, days)):
+            if point['score'] is not None:
+                slot['with_data'] += 1
+                slot['below'] += point['below']
+    return out
 
 
 def worker_view(store, board, worker_id, as_of, days=28):

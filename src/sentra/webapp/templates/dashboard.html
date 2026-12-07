@@ -19,6 +19,7 @@
       <span>{{ expanded.first }} to {{ expanded.last }} · median per device and day{% if expanded.k != k %} · {{ expanded.k }} or more people per day for this chart{% endif %} · grey ticks: the group's usual level</span></div>
     <nav class="nv-periods" aria-label="Period">{% for n in expanded.periods %}<a href="/p/dashboard?{{ site_q }}expand={{ expanded.key }}&amp;days={{ n }}"{% if n == expanded.period %} class="active" aria-current="true"{% endif %}>{{ n }} days</a>{% endfor %}</nav>
     {% if expanded.explain %}<div class="nv-explain"><h3>What this measures</h3>{% for line in expanded.explain %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
+    {% if expanded.read %}<div class="nv-read"><h3>How to read this chart</h3>{% for line in expanded.read %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
     {% if expanded.chart %}{{ expanded.chart }}{% else %}<p class="nv-muted">Not shown for this period. A group figure needs {{ expanded.k }} or more people on the same device with this reading on the same day, and that has not happened in these days.</p>{% endif %}
   </section>
   <p class="nv-foot">{{ footer }}</p>

@@ -47,6 +47,17 @@ class ReportTests(EmbeddedTestCase):
         self.assertIn('All organizations (team operator)', text)
         self.assertEqual(self.offered(text), set(EVERYONE) - {'p97'})
 
+    def test_each_preview_section_explains_its_terms_in_plain_words(self):
+        from sentra.webapp import reportpage
+        self.sign_in('team@example.test')
+        text = self.page()
+        titles = re.findall(r'<summary>([^<]+)</summary>', text)
+        self.assertTrue({'Participation', 'Group summary', 'Individuals'} <= set(titles))
+        self.assertTrue(set(titles) - {'More options'} <= set(reportpage.READ))
+        self.assertEqual(text.count('<h3>How to read this</h3>'), len(set(titles) - {'More options'}))
+        for lines in reportpage.READ.values():
+            self.assertNotRegex(' '.join(lines), r'(?i)diagnos[ie]s|disease|patient|clinical')
+
     def test_demonstration_copy_offers_only_people_who_agreed(self):
         EveryoneReader.consents = consents(demonstration=('p91', 'p92'))
         self.sign_in('team@example.test')
