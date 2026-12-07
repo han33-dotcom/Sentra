@@ -144,11 +144,13 @@ def reviewer(data, reader, access, refresh=False):
     return value, {'info': None if people else NOBODY}
 
 
-def document(slug, data, reader, access):
-    """(html, policy) for `/p/<slug>/view`."""
+def document(slug, data, reader, access, shown_name=None):
+    """(html, policy) for `/p/<slug>/view`; `shown_name(code)` gives the board's display name (names.py)."""
     nonce = secrets.token_urlsafe(18)
     if slug == 'wellness-board':
         shown, values = board(data, reader, access)
+        if shown_name:  # the board draws `name` (its ids stay the stored codes)
+            shown = {**shown, 'people': [{**p, 'name': shown_name(p.get('name'))} for p in shown.get('people') or ()]}
         page = light(from_day(render_board(shown), values['since']))
     else:
         page = render_reviewer(reviewer(data, reader, access)[0])

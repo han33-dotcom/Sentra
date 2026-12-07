@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from ..errors import SentraError
 from ..viewer_config import emails
+from .names import parse as parse_names
 
 INVALID = 'Web app configuration missing or invalid. Ask the operator to check the SENTRA_WEB_* settings.'
 LOCAL_HOSTS = ('localhost', '127.0.0.1')
@@ -20,6 +21,7 @@ class WebSettings:
     commit: str = 'unknown'
     viewer_config: str | None = None  # path to the hosted viewer's secrets TOML; its [viewer] table is used
     passwords_file: str | None = None  # #250: email + password sign-in; hashes only, kept outside the image
+    display_names: tuple = ()  # (code, shown) pairs: pages show p1..p10 for stored codes (names.py)
 
     @property
     def secure(self):
@@ -55,6 +57,7 @@ def load_settings(environ=None):
         return WebSettings(origin(env['SENTRA_WEB_ORIGIN']), secret, client_id, client_secret, tuple(team),
                            env.get('SENTRA_WEB_COMMIT', '').strip()[:40] or 'unknown',
                            env.get('SENTRA_WEB_VIEWER_CONFIG', '').strip() or None,
-                           env.get('SENTRA_WEB_PASSWORDS_FILE', '').strip() or None)
+                           env.get('SENTRA_WEB_PASSWORDS_FILE', '').strip() or None,
+                           tuple(parse_names(env.get('SENTRA_WEB_DISPLAY_NAMES', '')).items()))
     except Exception:
         raise SentraError(INVALID) from None

@@ -101,12 +101,29 @@ def reports(data, reader, access, query, refresh=False):
             'include': include, 'header': header, 'sections': grouped, 'name': name}
 
 
-def download(data, reader, access, form, kind):
-    """(payload, file name, media type) for the report the form describes, rebuilt now."""
+def download(data, reader, access, form, kind, rename=None):
+    """(payload, file name, media type) for the report the form describes, rebuilt now; `rename` shows the
+    participant codes in its text by display name, as on the page (names.py)."""
     value, _, _, name = report(data, reader, access, form)
+    if rename:
+        value = renamed(value, rename)
     suffix, mime = KINDS[kind]
     payload = markdown(value).encode('utf-8') if kind == 'md' else pdf(value)
     return payload, name + suffix, mime
+
+
+
+def renamed(value, rename):
+    """`value` with every text renamed; keys and other values unchanged."""
+    if isinstance(value, str):
+        return rename(value)
+    if isinstance(value, dict):
+        return {k: renamed(v, rename) for k, v in value.items()}
+    if isinstance(value, tuple) and hasattr(value, '_fields'):
+        return type(value)(*(renamed(v, rename) for v in value))
+    if isinstance(value, (list, tuple)):
+        return type(value)(renamed(v, rename) for v in value)
+    return value
 
 
 PAGES = {'reports': reports}
