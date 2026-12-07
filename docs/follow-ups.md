@@ -11,7 +11,7 @@ health-and-safety conversations, not medical records.
 | --- | --- | --- |
 | Organization officer | Their organization's group follow-ups, and follow-ups about participants who currently share individual details with them | Yes |
 | Organization reviewer | Same as an officer | Updates only follow-ups currently assigned to them; never opens one |
-| Team operator | Every follow-up (operator access) | No; operators are not organization users |
+| Team operator | Every follow-up (operator access) | Opens one about a participant with **Follow up** on Wellbeing Insights (migration 021); no other recording or updates |
 
 - A follow-up is about the organization as a group, or about one participant who currently
   shares individual details with that organization (`individual` consent, open membership,
@@ -40,6 +40,20 @@ or contact information. Notes are shown as plain text, never as formatted Markdo
   cannot verify who is calling: anyone holding the `sentra_followups` password can record events
   as any officer. The secret must live only in the viewer's managed secrets, and the history's
   `actor` is only as trustworthy as that secret.
+
+## Team follow-ups from Wellbeing Insights (`sql/021_team_follow_ups.sql`)
+
+- **Follow up** on an insight card opens an `open` follow-up about that participant with one click.
+  It goes to the organization the participant currently shares individual details with, assigned to
+  its first active officer (else reviewer). The note is the card's sentence with the participant code,
+  never a recorded name, prefixed "From Wellbeing Insights, <date>:". The page then opens Follow-ups.
+- Team operators are an application allowlist, not `org.org_users` rows, so they use
+  `org.open_follow_up_by_team(...)`. It keeps every check of `org.check_follow_up` except "the
+  author is an officer": active assignee of the organization, current `individual` consent, a
+  1-500 character note. The operator is recorded as `opened_by` and the first event's `actor`.
+  Only `sentra_followups` can execute it, and the app calls it only after a fresh team access
+  decision and a CSRF-checked post. The organization's officers update the follow-up as usual.
+- A card with a follow-up already open or ongoing shows **View follow-up** instead.
 
 ## Reading
 

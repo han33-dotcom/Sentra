@@ -475,8 +475,22 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
             return '/p/follow-ups?show=open' if existing else f'/p/follow-ups?{urlencode({"about": code})}#record'
         return active, link
 
+    def hse_open_follow_up(request, viewer, code, note):
+        """One click on an insight card: a team operator opens a follow-up (migration 021)."""
+        access, refused = decide(request)  # a fresh access decision before writing, as the Follow-ups form
+        if refused or not access.is_team:
+            raise SentraError('Only Sentra team operators open follow-ups from Wellbeing Insights.')
+        try:
+            followups.team_open(data, access, code, note)
+        except SentraError:
+            raise  # its own reason, shown as is
+        except Exception:
+            raise SentraError(explorer.STOPPED) from None
+        return '/p/follow-ups?show=open&saved=recorded'
+
     hse.register(app, templates, gate=hse_gate, board=hse_board, store=store, explainer=hse_explainer(store),
-                 today=explorer.beirut_today, synthetic=demo_board is not None, follow_ups=hse_follow_ups)
+                 today=explorer.beirut_today, synthetic=demo_board is not None, follow_ups=hse_follow_ups,
+                 open_follow_up=hse_open_follow_up if demo_board is None else None)
 
     app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
 

@@ -440,6 +440,7 @@ class DemoPagesTests(unittest.TestCase):
         self.assertNotRegex(text, r'Useful|Not relevant|Action taken|>Timeline<|/feedback')
         self.assertIn('Follow-up in progress · Site safety officer', text)  # Rami, synthetic
         self.assertIn('No follow-up yet', text)
+        self.assertNotIn('/hse/insights/follow-up', text)  # synthetic demo: nothing is written
         self.assertIn('Follow-ups in progress', text)
         self.assertEqual(self.client.post('/hse/insights/1/feedback', data={}).status_code, 404)  # route removed
 
@@ -465,6 +466,66 @@ class DemoPagesTests(unittest.TestCase):
         self.assertEqual(self.client.get('/hse/logs/shifts/template.csv').status_code, 200)
 
 
+class TeamFollowUpTests(unittest.TestCase):
+    """One click on an insight card (migration 021): the participant's organization, its officer, a clean note."""
+    USERS = [{'org_id': 'org-a', 'email': 'reviewer@a.test', 'role': 'reviewer', 'active': True},
+             {'org_id': 'org-a', 'email': 'officer@a.test', 'role': 'officer', 'active': True},
+             {'org_id': 'org-a', 'email': 'former@a.test', 'role': 'officer', 'active': False}]
+    CONSENTS = [{'participant_id': 'p91', 'org_id': 'org-a', 'sharing': 'individual', 'withdrawn': False, 'membership_open': True},
+                {'participant_id': 'p92', 'org_id': 'org-a', 'sharing': 'group_only', 'withdrawn': False, 'membership_open': True},
+                {'participant_id': 'p93', 'org_id': 'org-a', 'sharing': 'individual', 'withdrawn': True, 'membership_open': True}]
+
+    def run_open(self, participant, team=True, writer='fake', note='  From Wellbeing Insights:  check in.  '):
+        from contextlib import contextmanager
+        from unittest import mock
+        from sentra.webapp import followups
+        self.writer = mock.Mock() if writer == 'fake' else writer
+
+        @contextmanager
+        def follow_up_writer():
+            yield self.writer
+        data = mock.Mock(org_rows=mock.Mock(return_value=(self.USERS, self.CONSENTS)), follow_up_writer=follow_up_writer)
+        access = mock.Mock(is_team=team, email='team@example.test')
+        return followups.team_open(data, access, participant, note)
+
+    def test_goes_to_the_sharing_organization_and_its_officer(self):
+        self.run_open('p91')
+        self.writer.open_by_team.assert_called_once_with('team@example.test', 'org-a', 'p91', 'officer@a.test',
+                                                         'From Wellbeing Insights: check in.')
+
+    def test_refuses_without_individual_sharing_or_team_role(self):
+        from sentra.errors import SentraError
+        for participant in ('p92', 'p93', 'p99'):
+            with self.assertRaisesRegex(SentraError, 'does not currently share individual details'):
+                self.run_open(participant)
+        with self.assertRaisesRegex(SentraError, 'Only Sentra team operators'):
+            self.run_open('p91', team=False)
+        with self.assertRaisesRegex(SentraError, 'not configured'):
+            self.run_open('p91', writer=None)
+        from unittest import mock
+        from sentra.webapp import followups
+        with self.assertRaisesRegex(SentraError, 'not configured'):
+            followups.team_open(None, mock.Mock(is_team=True), 'p91', 'x')
+        self.assertFalse(self.writer)  # nothing was written
+
+    def test_falls_back_to_a_reviewer_and_refuses_an_organization_with_nobody(self):
+        from sentra.errors import SentraError
+        self.USERS = [self.USERS[0]]
+        self.run_open('p91')
+        self.assertEqual(self.writer.open_by_team.call_args.args[3], 'reviewer@a.test')
+        self.USERS = []
+        with self.assertRaisesRegex(SentraError, 'no active officer or reviewer'):
+            self.run_open('p91')
+
+    def test_migration_keeps_the_existing_checks_and_only_the_follow_up_role_runs_it(self):
+        from pathlib import Path
+        sql = (Path(__file__).resolve().parents[1] / 'sql/021_team_follow_ups.sql').read_text(encoding='utf-8')
+        self.assertIn('perform org.check_follow_up(assignee, org, pid, assignee, note, assignee)', sql)
+        self.assertIn('from public,anon,authenticated,sentra_viewer,sentra_collector', sql)
+        self.assertIn('to sentra_followups', sql)
+        self.assertNotRegex(sql, r'(?i)\b(drop|alter|delete|update)\b')  # additive only
+
+
 class MainAppTests(unittest.TestCase):
     """In the signed-in app the HSE pages follow the same sign-in; Health Data and real HSE logs are team-only."""
 
@@ -478,7 +539,7 @@ class MainAppTests(unittest.TestCase):
         demo.seed(self.store, TODAY)
         app = create_app(settings(), org_rows=Mock(return_value=(USERS, CONSENTS)), google=self.google,
                          hse_store=self.store, hse_demo=False)
-        self.client = TestClient(app, base_url=ORIGIN)
+        self.client = TestClient(app, base_url=ORIGIN, headers={'origin': ORIGIN})  # as a browser's form post
 
     def sign_in(self, address):
         import time
@@ -502,6 +563,37 @@ class MainAppTests(unittest.TestCase):
         main = self.client.get('/p/sites').text
         for href in ('/hse/insights', '/hse/logs', '/hse/health'):
             self.assertIn(f'href="{href}"', main)
+
+    def csrf(self, html):
+        return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+    def test_team_follow_up_button_opens_one_and_goes_to_follow_ups(self):
+        from unittest import mock
+        self.sign_in('team@example.test')
+        token = self.csrf(self.client.get('/hse/insights?site=riverside').text)
+        code = next(w['wearable_code'] for w in self.store.workers() if w['wearable_code'])
+        with mock.patch('sentra.webapp.followups.team_open') as team_open:
+            reply = self.client.post('/hse/insights/follow-up', data={'csrf': token, 'code': code, 'note': 'Check in.'},
+                                     follow_redirects=False)
+        self.assertEqual(reply.status_code, 303)
+        self.assertEqual(reply.headers['location'], '/p/follow-ups?show=open&saved=recorded')
+        _, access, sent_code, note = team_open.call_args.args
+        self.assertEqual((access.email, sent_code, note), ('team@example.test', code, 'Check in.'))
+
+    def test_team_follow_up_refuses_bad_token_unknown_person_and_shows_reasons(self):
+        from unittest import mock
+        from sentra.errors import SentraError
+        self.sign_in('team@example.test')
+        token = self.csrf(self.client.get('/hse/insights?site=riverside').text)
+        code = next(w['wearable_code'] for w in self.store.workers() if w['wearable_code'])
+        with mock.patch('sentra.webapp.followups.team_open') as team_open:
+            self.assertEqual(self.client.post('/hse/insights/follow-up', data={'csrf': 'x', 'code': code}).status_code, 403)
+            self.assertEqual(self.client.post('/hse/insights/follow-up', data={'csrf': token, 'code': 'nobody'}).status_code, 400)
+            team_open.assert_not_called()
+            team_open.side_effect = SentraError('p91 does not currently share individual details with an organization')
+            reply = self.client.post('/hse/insights/follow-up', data={'csrf': token, 'code': code, 'note': 'x'})
+        self.assertEqual(reply.status_code, 400)
+        self.assertIn('does not currently share individual details', reply.text)
 
     def test_officer_menu_has_no_hse_links_without_demo_data(self):
         self.sign_in('officer@a.test')

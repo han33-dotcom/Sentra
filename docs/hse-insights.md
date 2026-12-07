@@ -145,7 +145,8 @@ so thresholds can be tuned later by counting verdicts per rule.
 
 - **Wellbeing Insights** (`/hse/insights`): one screen with no scrolling on a laptop or desktop (from
   1100 × 640 px; phones and small windows scroll). Left: the top 4 insights as full cards (sentence,
-  reasons, action, follow-up status with a Follow up button, a 14-day strip of the worker against their own
+  reasons, action, follow-up status with a one-click Follow up button that opens a follow-up for the
+  participant's organization ([follow-ups](follow-ups.md), migration 021), a 14-day strip of the worker against their own
   normal), then the rest as one-line rows. When the cards fit on one row (0-2 cards), a **Recent signals**
   list follows: the board's own signals (short sleep, resting heart rate or overnight heart rate higher,
   recovery lower) for this site's workers over the last 7 days, newest first, in plain words. With two

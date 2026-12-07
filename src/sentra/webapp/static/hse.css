@@ -181,6 +181,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .hx-insight .hx-reasons li { margin: 1px 0; }
 .hx-insight .hx-action { display: block; margin: 0; padding: 8px 12px; border-radius: 12px; background: #f5f5f7; font-size: 13px; line-height: 1.4; color: var(--ink2); }
 .hx-insight .hx-action strong { color: var(--ink); margin-right: 4px; }
+.hx-follow-add { margin: 0; }
 .hx-insight .hx-insight-foot { margin-top: auto; padding-top: 4px; flex-wrap: wrap; gap: 6px 10px; }
 .hx-insight .hx-pill { font-size: 12px; padding: 4px 10px; white-space: nowrap; }
 .hx-insight .hx-feedback { gap: 6px; flex-wrap: nowrap; }

@@ -251,11 +251,14 @@ async def form_fields(request):
     return {k: v[0] for k, v in parse_qs(body.decode('utf-8', 'replace')).items()}, {}
 
 
-def register(app, templates, *, gate, board, store, explainer, today, synthetic=False, follow_ups=None):
+def register(app, templates, *, gate, board, store, explainer, today, synthetic=False, follow_ups=None,
+             open_follow_up=None):
     """Add the HSE routes. `store` may be None (not configured); `today()` gives the site's current date.
 
     `follow_ups(request, viewer)` gives ({wearable code: {'status', 'assignee'}} for follow-ups still open or
-    ongoing, link(code, existing) -> address or None); without it the cards offer no follow-up."""
+    ongoing, link(code, existing) -> address or None); without it the cards offer no follow-up.
+    `open_follow_up(request, viewer, code, note)` opens one with a click and returns where to see it, raising
+    SentraError when nothing was saved; without it the Follow up button only links to the form."""
 
     templates.env.filters['initials'] = lambda name: ''.join(w[0] for w in (name.split()[0], name.split()[-1])).upper()         if ' ' in name.strip() else name.strip()[:3]
     templates.env.filters['nice_date'] = lambda text: date.fromisoformat(text).strftime('%a %d %b') if text else '—'
@@ -303,6 +306,9 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
         for card in result['cards']:
             card['follow_up'] = active.get(card['code']) if card['code'] else None
             card['follow_href'] = link(card['code'], bool(card['follow_up'])) if card['code'] else None
+            card['follow_add'] = bool(open_follow_up and card['code'] and not card['follow_up'])
+            if card['follow_add']:  # the note names the participant code, never a recorded name
+                card['follow_note'] = f"From Wellbeing Insights, {day.isoformat()}: " +                     card['sentence'].replace(engine.first_name(card['name']), card['code'])
         result['summary']['following'] = sum(1 for st in result['statuses']
                                              if st['worker']['wearable_code'] in active)
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
@@ -423,6 +429,23 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
             return logs_view(request, viewer, slug, 400, import_errors=errors[:200], import_total=len(errors))
         count = store.save(slug, clean)
         return RedirectResponse(f'/hse/logs?log={slug}&imported={count}', status_code=303)
+
+    @app.post('/hse/insights/follow-up')
+    async def add_follow_up(request: Request):
+        viewer, refused = gate(request)
+        if refused:
+            return refused
+        form, _ = await form_fields(request)
+        if store is None or open_follow_up is None or not check(form, viewer):
+            return render(request, viewer, 'hse_message.html', 'insights', 403, message='Please save from the Sentra page.')
+        code = form.get('code', '')
+        if code not in {w['wearable_code'] for w in store.workers() if w['wearable_code']}:
+            return render(request, viewer, 'hse_message.html', 'insights', 400, message='Choose a person from Wellbeing Insights.')
+        try:
+            where = open_follow_up(request, viewer, code, form.get('note', ''))
+        except SentraError as error:
+            return render(request, viewer, 'hse_message.html', 'insights', 400, message=str(error))
+        return RedirectResponse(where, status_code=303)
 
     @app.post('/hse/sites/add')
     async def add_site(request: Request):
