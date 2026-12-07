@@ -30,6 +30,12 @@ ROWS = [row(1, 'org-a', 'p91'), row(2, 'org-a', 'p92', ended=True), row(3, 'org-
         row(4, 'org-a', None, 'officer@a.test')]
 
 
+
+def create_app_with(data, google, **changes):
+    from sentra.webapp.app import create_app
+    return create_app(settings(team_emails=('team@example.test',), **changes), data=data, google=google)
+
+
 def shown(r):
     return 'resolved' if r['sharing_ended'] else r['status']
 
@@ -205,6 +211,22 @@ class FollowUpTests(EmbeddedTestCase):
         self.assertEqual(self.post('/p/follow-ups/record', about='group', assignee='officer@a.test',
                                    note='No.').status_code, 400)
         self.assertEqual(FakeWriter.calls, [])
+
+    def test_hidden_organizations_are_left_out_everywhere_and_cannot_be_changed(self):
+        self.client = TestClient(create_app_with(self.data, self.google, hidden_orgs=('org-b',)), base_url=ORIGIN)
+        self.sign_in('team@example.test')
+        text = self.page(show='all')
+        self.assertNotIn('3 · Group', ' '.join(self.titles(text)))
+        self.assertEqual(len(self.titles(text)), 3)
+        self.assertEqual(self.post('/p/follow-ups/3/stage', stage='resolved').status_code, 400)
+        self.assertEqual(FakeWriter.calls, [])
+
+    def test_hidden_organizations_setting_reads_ids_only(self):
+        from sentra.webapp.settings import organizations
+        self.assertEqual(organizations(' a-1, b_2 ,a-1,'), ('a-1', 'b_2'))
+        self.assertEqual(organizations(''), ())
+        with self.assertRaises(ValueError):
+            organizations('a b')
 
     def test_each_filter_reads_its_own_page(self):
         self.sign_in('officer@a.test')
