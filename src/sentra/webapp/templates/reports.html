@@ -18,7 +18,6 @@
 {% elif error %}<p class="error" role="alert">{{ error }}</p>
 <p><a class="button" href="/p/reports">Check again</a></p>
 {% else %}
-<p class="nv-intro">{{ intro }}</p>
 
 <section class="nv-card nv-maker" aria-labelledby="choose">
   <h2 id="choose">Create a report</h2>
@@ -55,4 +54,5 @@
   </details>{% endfor %}
 </article>
 {% endif %}
+{% if intro %}<p class="nv-foot">{{ intro }}</p>{% endif %}
 {% endblock %}

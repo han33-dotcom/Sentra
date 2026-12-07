@@ -54,6 +54,8 @@ HEALTH_COLUMNS = (  # board key, label, formatter
     ('strain', 'Strain', str), ('spo2', 'SpO2 (%)', str))
 FLAG_LABEL = {'short_sleep': 'Short sleep', 'rhr_up': 'Resting HR above usual', 'hrv_down': 'HRV below usual',
               'sleep_hr_up': 'Sleeping HR above usual'}
+SIGNAL_LABEL = {'short_sleep': 'Slept less than usual', 'rhr_up': 'Resting heart rate higher',  # plain words (Insights)
+                'hrv_down': 'Recovery lower', 'sleep_hr_up': 'Heart rate higher overnight'}
 
 
 def _date(text, default):
@@ -293,7 +295,8 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
         if site is None:
             return render(request, viewer, 'hse_message.html', 'insights', message='Add a site and workers in HSE Logs first.')
         try:
-            result = engine.build(store, board(request, viewer), site, day, explainer)
+            people = board(request, viewer)
+            result = engine.build(store, people, site, day, explainer)
         except SentraError as error:
             return render(request, viewer, 'hse_message.html', 'insights', 400, message=str(error))
         active, link = follow_ups(request, viewer) if follow_ups else ({}, lambda code, existing: None)
@@ -304,7 +307,8 @@ def register(app, templates, *, gate, board, store, explainer, today, synthetic=
                                              if st['worker']['wearable_code'] in active)
         return render(request, viewer, 'hse_insights.html', 'insights', site=site, day=day, result=result,
                       today=today(), ring=ring(result['summary']),
-                      trend=trend(result['trend']), spark=spark, ring_parts=RING)
+                      trend=trend(result['trend']), spark=spark, ring_parts=RING, signal_label=SIGNAL_LABEL,
+                      signals=engine.recent_signals(people, store.workers(site), day))
 
     @app.get('/hse/workers/{worker_id}', response_class=HTMLResponse)
     def worker(request: Request, worker_id: int):

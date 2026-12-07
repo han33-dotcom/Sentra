@@ -16,8 +16,7 @@ from ..viewer_data import BEIRUT
 from .embedded import organization
 
 SLUGS = ('reports',)
-INTRO = ("Wellness information for authorized colleagues, compared with each person's own pattern; not a medical "
-         'assessment or diagnosis. A report follows the same access rules as the other pages.')
+INTRO = 'Wellness information, not a medical assessment or diagnosis.'  # shown as the page footnote
 RECALL = 'Downloads cannot be recalled. Share only with authorized colleagues; recipients delete copies within 30 days.'
 KINDS = {'md': ('.md', 'text/markdown; charset=utf-8'), 'pdf': ('.pdf', 'application/pdf')}
 

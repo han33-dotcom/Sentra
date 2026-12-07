@@ -2,7 +2,6 @@
 {% block heading %}Sites overview{% endblock %}
 {% block page %}
   {% if error %}<p class="nv-alert" role="alert">{{ error }}</p>{% else %}
-  <p class="nv-intro">{{ intro }}</p>
   <section class="nv-strip" aria-label="Status">
     {% for tile in tiles %}<div class="nv-tile"><span>{{ tile.label }}</span><strong{% if tile.amber %} class="st-amber"{% endif %}>{{ tile.value }}</strong></div>
     {% endfor %}

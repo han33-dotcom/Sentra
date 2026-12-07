@@ -371,6 +371,48 @@ class DemoPagesTests(unittest.TestCase):
         self.assertIn('Synthetic demo data', page.text)
         self.assertNotRegex(page.text, r'bpm|HRV|\bms\b|Resting HR|z-score')
 
+    def page_with_cards(self, count):
+        from unittest import mock
+        original = engine.build
+
+        def fewer(*args, **kwargs):
+            result = original(*args, **kwargs)
+            result['cards'] = result['cards'][:count]
+            return result
+        with mock.patch.object(engine, 'build', fewer):
+            return self.client.get('/hse/insights?site=riverside').text
+
+    def test_insights_list_recent_signals_newest_first_in_plain_words(self):
+        text = self.page_with_cards(0)
+        self.assertIn('Nobody needs attention right now', text)
+        panel = text.split('class="hx-card hx-signals"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('Recent signals', panel)
+        days = re.findall(r'<time datetime="([0-9-]+)"', panel)
+        self.assertTrue(days)
+        self.assertEqual(days, sorted(days, reverse=True))
+        self.assertGreaterEqual(min(days), (TODAY - timedelta(days=6)).isoformat())
+        self.assertIn('Slept less than usual', panel)
+
+    def test_recent_signals_give_way_to_two_rows_of_cards(self):
+        self.assertIn('class="hx-card hx-signals"', self.page_with_cards(2))
+        self.assertNotIn('class="hx-card hx-signals"', self.page_with_cards(4))  # the page stays one screen
+
+    def test_recent_signals_only_cover_this_sites_workers_in_the_window(self):
+        from sentra.hse.engine import recent_signals
+        board = {'people': [{'id': 'p1', 'days': [{'d': '2026-12-06', 'f': ['short_sleep']},
+                                                  {'d': '2026-11-20', 'f': ['rhr_up']},
+                                                  {'d': '2026-12-05', 'f': []}]},
+                            {'id': 'p2', 'days': [{'d': '2026-12-06', 'f': ['hrv_down']}]}]}
+        workers = [{'id': 1, 'name': 'p1', 'wearable_code': 'p1'}, {'id': 3, 'name': 'Hadi', 'wearable_code': None}]
+        self.assertEqual(recent_signals(board, workers, date(2026, 12, 7)),
+                         [{'worker_id': 1, 'name': 'p1', 'd': '2026-12-06', 'flags': ['short_sleep']}])
+
+    def test_pages_carry_no_description_under_the_title(self):
+        for path in ('/hse/insights?site=riverside', '/hse/logs', '/hse/logs?log=incidents', '/hse/health'):
+            text = self.client.get(path).text
+            self.assertNotRegex(text, r'</h1>\s*<p class="hx-sub">', path)
+        self.assertNotIn('Who needs attention today', self.client.get('/hse/insights?site=riverside').text)
+
     def test_insights_page_is_one_screen_with_charts_and_no_coloured_borders(self):
         text = self.client.get('/hse/insights?site=riverside').text
         self.assertIn('class="hx-main fit"', text)

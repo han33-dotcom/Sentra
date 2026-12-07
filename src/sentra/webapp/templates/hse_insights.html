@@ -8,9 +8,8 @@
 {% set shown = result.cards[:4] %}{% set rest = result.cards[4:] %}
 <header class="hx-head compact">
   <div>
-    <p class="hx-eyebrow">{{ day.strftime('%A %d %B %Y') }}{% if synthetic %} <span class="hx-tag">Synthetic demo data</span>{% endif %}</p>
+    <p class="hx-eyebrow">{{ day.strftime('%A %d %B %Y') }}{% if result.data_through %} · data to {{ result.data_through|nice_date }}{% endif %}{% if synthetic %} <span class="hx-tag">Synthetic demo data</span>{% endif %}</p>
     <h1>Wellbeing Insights</h1>
-    <p class="hx-sub">Who needs attention today, why, and what to do.{% if result.data_through %} Wearable data up to {{ result.data_through|nice_date }}.{% endif %}</p>
   </div>
   <form class="hx-filters" method="get" action="/hse/insights">
     <label>Site
@@ -67,6 +66,22 @@
       {% endfor %}
       </ul>
     </div>
+    {% endif %}
+    {% if shown|length <= 2 %}{# one row of cards leaves room; with two rows the cards carry the reasons #}
+    <section class="hx-card hx-signals" aria-label="Recent signals">
+      <h2>Recent signals <span>last 7 days</span></h2>
+      {% if signals %}
+      <ul>
+      {% for sg in signals[:12] %}
+        <li><i class="hx-dot d-below_normal" aria-hidden="true"></i><a href="/hse/workers/{{ sg.worker_id }}?date={{ day.isoformat() }}">{{ sg.name }}</a><time datetime="{{ sg.d }}">{{ sg.d|nice_date }}</time>
+          <span>{% for f in sg.flags %}<b class="hx-chip c-expiring">{{ signal_label.get(f, f) }}</b>{% endfor %}</span></li>
+      {% endfor %}
+      </ul>
+      {% if signals|length > 12 %}<p class="hx-key">{% set more = signals|length - 12 %}{{ more }} older signal{{ 's' if more != 1 }}: open a person to see them all.</p>{% endif %}
+      {% else %}
+      <p class="hx-key">No signals at this site in the last 7 days.</p>
+      {% endif %}
+    </section>
     {% endif %}
   </section>
 

@@ -23,8 +23,7 @@ STAGES = (
 GROUP = 'group'
 FILTERS = {'open': ('Open and ongoing', ('open', 'ongoing')), 'resolved': ('Resolved', ('resolved',)),
            'all': ('All', None)}
-INTRO = ('Follow-ups record what was observed and agreed in health-and-safety conversations: a recheck, a talk '
-         'with the person, or a suggestion to see a physician. They are not medical records or diagnoses.')
+INTRO = 'Follow-ups are not medical records or diagnoses.'  # shown as the page footnote
 NOT_CONFIGURED = ('Follow-up recording is not configured yet. Ask the operator to apply migration 010 and add the '
                   'followups secret.')
 NO_ASSIGNEE = 'Choose who the follow-up is assigned to.'

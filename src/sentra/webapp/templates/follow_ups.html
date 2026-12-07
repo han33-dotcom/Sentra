@@ -2,7 +2,6 @@
 {% block page %}
 {% if notice %}<p class="info" role="status">{{ notice }}</p>
 {% else %}
-{% if intro %}<p class="nv-intro">{{ intro }}</p>{% endif %}
 {% if saved %}<p class="nv-ok" role="status">{{ saved }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if stages %}
@@ -83,4 +82,5 @@
 {% endfor %}
 {% endif %}
 {% endif %}
+{% if intro %}<p class="nv-foot">{{ intro }}</p>{% endif %}
 {% endblock %}
