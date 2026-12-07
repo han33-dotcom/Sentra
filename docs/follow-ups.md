@@ -11,7 +11,7 @@ health-and-safety conversations, not medical records.
 | --- | --- | --- |
 | Organization officer | Their organization's group follow-ups, and follow-ups about participants who currently share individual details with them | Yes |
 | Organization reviewer | Same as an officer | Updates only follow-ups currently assigned to them; never opens one |
-| Team operator | Every follow-up (operator access) | Opens one about a participant with **Follow up** on Wellbeing Insights (migration 021); no other recording or updates |
+| Team operator | Every follow-up (operator access) | Opens one about a participant with **Follow up** on Wellbeing Insights (migration 021) and moves any open follow-up between stages (migration 022); no other recording or updates |
 
 - A follow-up is about the organization as a group, or about one participant who currently
   shares individual details with that organization (`individual` consent, open membership,
@@ -54,6 +54,21 @@ or contact information. Notes are shown as plain text, never as formatted Markdo
   Only `sentra_followups` can execute it, and the app calls it only after a fresh team access
   decision and a CSRF-checked post. The organization's officers update the follow-up as usual.
 - A card with a follow-up already open or ongoing shows **View follow-up** instead.
+
+## Stages (`sql/022_follow_up_stages.sql`)
+
+- Each follow-up sits in one of five stages: Signal flagged, Recheck readings, Talk with the person,
+  Suggest physician review, Resolved. The Follow-ups page shows them as a board with each follow-up
+  under its stage. Drag a person to another stage, or use the stage buttons on the follow-up.
+- A move is a new event (history stays append-only) with its `stage` and the matching status:
+  flagged is `open`, recheck/talk/physician are `ongoing`, resolved is `resolved`. The note defaults to
+  "Moved to <stage>." The assignee does not change.
+- `org.set_follow_up_stage(actor, id, stage, note, by_team)`: officers and the current assignee move
+  their organization's follow-ups under `org.check_follow_up`; team operators move any follow-up, with
+  the current assignee standing in as the permitted actor so consent, assignee and note rules still apply.
+  A follow-up whose sharing ended cannot be moved.
+- Events before stages have no stage; the page infers one from the status (open is flagged, ongoing is
+  recheck or the last ongoing stage, resolved is resolved). Wellbeing Insights shows the stage too.
 
 ## Reading
 

@@ -12,6 +12,12 @@ The database re-checks every write rule; these checks decide what the page offer
 from .errors import SentraError
 
 STATUSES = ('open', 'ongoing', 'resolved')
+# The five stages a follow-up moves through (migration 022), with the status each one records.
+STAGES = (('flagged', 'Signal flagged', 'open'), ('recheck', 'Recheck readings', 'ongoing'),
+          ('talk', 'Talk with the person', 'ongoing'), ('physician', 'Suggest physician review', 'ongoing'),
+          ('resolved', 'Resolved', 'resolved'))
+STAGE_TITLE = {key: title for key, title, _ in STAGES}
+STAGE_STATUS = {key: status for key, _, status in STAGES}
 NOTE_LIMIT = 500
 GUIDANCE = ('Wellness wording only: what was observed and what was agreed. No diagnoses, medical details, '
             'names or contact information.')
@@ -49,6 +55,33 @@ def visible(items, access):
 def can_record(access):
     """Opening follow-ups: active officers of an organization."""
     return access.role == 'officer' and access.org_id is not None
+
+
+def current_stage(item):
+    """The stage a follow-up is in: its latest recorded stage, or for events before stages (and status-only
+    updates) the stage its status implies: open is flagged, resolved is resolved, ongoing keeps the last
+    ongoing stage or else is recheck."""
+    if item.get('stage') and STAGE_STATUS[item['stage']] == item.get('status'):
+        return item['stage']
+    stage = None
+    for event in item.get('events') or ():  # oldest first
+        stage = event.get('stage') or implied(event.get('status'), stage)
+    return stage if stage and STAGE_STATUS[stage] == item.get('status') else implied(item.get('status'), stage)
+
+
+def implied(status, before):
+    if status == 'open':
+        return 'flagged'
+    if status == 'resolved':
+        return 'resolved'
+    return before if before in ('recheck', 'talk', 'physician') else 'recheck'
+
+
+def can_stage(access, item):
+    """Moving a follow-up between stages: team operators for any open one, otherwise as `can_update`."""
+    if item.get('closed_reason') is not None:
+        return False
+    return access.is_team or can_update(access, item)
 
 
 def can_update(access, item):

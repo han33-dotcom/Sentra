@@ -47,3 +47,7 @@ class FollowUpWriter:
 
     def update(self, actor, follow_up_id, status, assignee, note):
         self._call('select org.update_follow_up(%s,%s,%s,%s,%s)', (actor, follow_up_id, status, assignee, note))
+
+    def set_stage(self, actor, follow_up_id, stage, note, by_team):
+        """Move a follow-up to one of the five stages (migration 022); the assignee does not change."""
+        self._call('select org.set_follow_up_stage(%s,%s,%s,%s,%s)', (actor, follow_up_id, stage, note, by_team))

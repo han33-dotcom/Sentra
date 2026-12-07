@@ -23,6 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from ..access import resolve
 from ..errors import SentraError
+from ..follow_ups import STAGE_TITLE, current_stage
 from ..viewer_data import verified_email
 from . import dashboard, embedded, explorer, followups, hse, orgpages, passwords, reportpage, sites
 from .pages import BY_SLUG, DETAIL, HOME, MAIN, PAGES, RAW
@@ -230,7 +231,11 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
     async def follow_up_update(request: Request, follow_up_id: int):
         return await follow_up_write(request, follow_up_id)
 
-    async def follow_up_write(request, follow_up_id):
+    @app.post('/p/follow-ups/{follow_up_id}/stage')
+    async def follow_up_stage(request: Request, follow_up_id: int):
+        return await follow_up_write(request, follow_up_id, stage=True)
+
+    async def follow_up_write(request, follow_up_id, stage=False):
         """Record or update a follow-up (#219): CSRF, fresh access decision, then the follow-up role."""
         form = {k: v[0] for k, v in parse_qs((await request.body()).decode('utf-8', 'replace')).items()}
         access, refused = decide(request)
@@ -246,14 +251,15 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
                 followups.record(data, access, form)
             else:
                 with data.reader(access) as reader:
-                    followups.update(data, reader, access, follow_up_id, form)
+                    (followups.set_stage if stage else followups.update)(data, reader, access, follow_up_id, form)
         except SentraError as error:
             return org_page(request, access, current, followups.PAGES, 'follow_ups.html', error=str(error), status=400)
         except Exception:
             return org_page(request, access, current, followups.PAGES, 'follow_ups.html', error=explorer.STOPPED,
                             status=503)
-        return RedirectResponse('/p/follow-ups?saved=' + ('recorded' if follow_up_id is None else 'updated'),
-                                status_code=303)
+        saved = 'recorded' if follow_up_id is None else 'moved' if stage else 'updated'
+        return RedirectResponse(f'/p/follow-ups?saved={saved}#follow-up-{follow_up_id}' if stage else
+                                f'/p/follow-ups?saved={saved}', status_code=303)
 
     @app.post('/p/reports/download')
     async def report_download(request: Request):
@@ -467,8 +473,9 @@ def create_app(settings: WebSettings | None = None, *, org_rows=None, google=Non
                 with data.reader(access) as reader:
                     for item in followups.load(reader, access, 'open'):  # newest first: keep the latest per person
                         if item['participant_id']:
-                            active.setdefault(item['participant_id'], {'status': item['status'],
-                                                                       'assignee': item['assignee']})
+                            active.setdefault(item['participant_id'], {
+                                'status': item['status'], 'assignee': item['assignee'],
+                                'label': STAGE_TITLE[current_stage(item)]})
             except SentraError:
                 active = {}
 

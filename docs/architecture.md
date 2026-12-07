@@ -80,6 +80,7 @@ applies it and in what order.
 | `019_retire_november_viewer_grant.sql` | Removes the grant after it ends; the viewer uses the ordinary monthly allowance |
 | `020_pro_plan_ceilings.sql` | Transfer ceilings sized to Supabase Pro: below 250 GB overall, at most the approved 50 GB for viewer reservations |
 | `021_team_follow_ups.sql` | One-click follow-ups for team operators from Wellbeing Insights, under the existing consent, assignee and note checks |
+| `022_follow_up_stages.sql` | Five follow-up stages: a nullable event `stage` and `org.set_follow_up_stage`, under the same checks |
 
 Which migrations are applied on the hosted project is an operator record, kept with the hosted
 configuration, not in this repository.

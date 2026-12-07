@@ -6,9 +6,11 @@
 <div class="nv-layout">
   <nav class="nv-side" aria-label="Sentra">
     <div class="nv-brand">{{ mark(30, 'light') }}<span><span class="nv-wordmark">Sentra</span></span></div>
+    {% for item in main_pages if item.slug == 'sites' %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+    {% endfor %}
     {% if hse_nav %}<a class="nav-item" href="/hse/insights">Wellbeing Insights</a>
     <a class="nav-item" href="/hse/logs">HSE Logs</a>{% endif %}
-    {% for item in main_pages if item.slug not in detail_slugs %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
+    {% for item in main_pages if item.slug not in detail_slugs and item.slug != 'sites' %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>
     {% endfor %}
     <p class="nv-label-side">Detail</p>
     {% for item in main_pages if item.slug in detail_slugs %}<a class="nav-item{% if item.slug == page.slug %} active{% endif %}" href="/p/{{ item.slug }}"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>

@@ -46,7 +46,7 @@
         <ul class="hx-reasons">{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
         <p class="hx-action"><strong>{{ c.action_label }}</strong> {{ c.action_detail }}</p>
         <footer class="hx-insight-foot">
-          {% if c.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ c.follow_up.status }}" aria-hidden="true"></i>{{ follow_label[c.follow_up.status] }}{% if c.follow_up.assignee %} · {{ c.follow_up.assignee }}{% endif %}</span>
+          {% if c.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ c.follow_up.status }}" aria-hidden="true"></i>{{ c.follow_up.label or follow_label[c.follow_up.status] }}{% if c.follow_up.assignee %} · {{ c.follow_up.assignee }}{% endif %}</span>
           {% else %}<span class="hx-follow none">No follow-up yet</span>{% endif %}
           {% if c.follow_add %}<form class="hx-follow-add" method="post" action="/hse/insights/follow-up"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="code" value="{{ c.code }}"><input type="hidden" name="note" value="{{ c.follow_note }}"><button class="hx-btn small primary" type="submit">Follow up</button></form>
           {% elif c.follow_href %}<a class="hx-btn small{% if not c.follow_up %} primary{% endif %}" href="{{ c.follow_href }}">{{ 'View follow-up' if c.follow_up else 'Follow up' }}</a>
@@ -82,7 +82,7 @@
           </ul>
           {% if person.days|length > 3 %}<p class="hx-key">{% set more = person.days|length - 3 %}{{ more }} earlier day{{ 's' if more != 1 }}: open {{ person.name }} to see them.</p>{% endif %}
           <footer class="hx-signal-foot">
-            {% if person.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ person.follow_up.status }}" aria-hidden="true"></i>{{ follow_label[person.follow_up.status] }}{% if person.follow_up.assignee %} · {{ person.follow_up.assignee }}{% endif %}</span>
+            {% if person.follow_up %}<span class="hx-follow"><i class="hx-dot f-{{ person.follow_up.status }}" aria-hidden="true"></i>{{ person.follow_up.label or follow_label[person.follow_up.status] }}{% if person.follow_up.assignee %} · {{ person.follow_up.assignee }}{% endif %}</span>
             {% else %}<span class="hx-follow none">No follow-up yet</span>{% endif %}
             {% if person.follow_add %}<form class="hx-follow-add" method="post" action="/hse/insights/follow-up"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="code" value="{{ person.code }}"><input type="hidden" name="note" value="{{ person.follow_note }}"><button class="hx-btn small primary" type="submit">Follow up</button></form>
             {% elif person.follow_href %}<a class="hx-btn small{% if not person.follow_up %} primary{% endif %}" href="{{ person.follow_href }}">{{ 'View follow-up' if person.follow_up else 'Follow up' }}</a>

@@ -6,19 +6,19 @@ role (`FollowUpWriter`, migration 010), which re-checks every rule in the databa
 to offer. Every form post is CSRF-checked by the app and re-resolves access before writing.
 """
 from ..errors import SentraError
-from ..follow_ups import (GUIDANCE, NOTE_LIMIT, STATUSES, assignees, can_record, can_update, clean_note, history,
-                          visible)
+from ..follow_ups import (GUIDANCE, NOTE_LIMIT, STAGE_TITLE, STATUSES, assignees, can_record, can_stage, can_update,
+                          clean_note, current_stage, history, visible)
 from ..viewer_data import BEIRUT
 
 SLUGS = ('follow-ups',)
-# How a team could respond after a signal: shown as a board of stages. Display only for now; stored follow-ups
-# keep the database's own statuses (open, ongoing, resolved).
+# How a team responds after a signal: each follow-up sits in one of these stages (migration 022) and the page
+# shows them as a board, with every follow-up under the stage it is in.
 STAGES = (
-    ('Signal flagged', "A provisional signal appears for a person, compared with their own usual pattern."),
-    ('Recheck readings', 'Check the next nights of data and whether the device was worn properly.'),
-    ('Talk with the person', 'A short, private conversation about how they feel and their recent sleep.'),
-    ('Suggest physician review', 'If the change persists or the person feels unwell, suggest seeing a physician.'),
-    ('Resolved', 'Readings are back to usual or the conversation closed the matter.'),
+    ('flagged', "A provisional signal appears for a person, compared with their own usual pattern."),
+    ('recheck', 'Check the next nights of data and whether the device was worn properly.'),
+    ('talk', 'A short, private conversation about how they feel and their recent sleep.'),
+    ('physician', 'If the change persists or the person feels unwell, suggest seeing a physician.'),
+    ('resolved', 'Readings are back to usual or the conversation closed the matter.'),
 )
 GROUP = 'group'
 FILTERS = {'open': ('Open and ongoing', ('open', 'ongoing')), 'resolved': ('Resolved', ('resolved',)),
@@ -27,7 +27,7 @@ INTRO = 'Follow-ups are not medical records or diagnoses.'  # shown as the page 
 NOT_CONFIGURED = ('Follow-up recording is not configured yet. Ask the operator to apply migration 010 and add the '
                   'followups secret.')
 NO_ASSIGNEE = 'Choose who the follow-up is assigned to.'
-SAVED = {'recorded': 'Follow-up recorded.', 'updated': 'Follow-up updated.'}
+SAVED = {'recorded': 'Follow-up recorded.', 'updated': 'Follow-up updated.', 'moved': 'Follow-up moved.'}
 TEAM_NOTE = 'Team operators can read follow-ups; organization officers record and update them.'
 REVIEWER_NOTE = 'Officers record follow-ups; you can update the ones assigned to you.'
 
@@ -68,13 +68,17 @@ def follow_ups(data, reader, access, query, refresh=False):
             'status': item['status'], 'assignee': item['assignee'], 'note': item['note'],
             'updated': stamp(item['updated_at']), 'org': item['org_id'] if access.is_team else None,
             'closed_reason': item['closed_reason'],
-            'events': [{'at': stamp(e['recorded_at']), 'by': e['actor'], 'status': e['status'],
+            'events': [{'at': stamp(e['recorded_at']), 'by': e['actor'], 'status': e['status'], 'stage': e.get('stage'),
                         'assignee': e['assignee'], 'note': e['note']} for e in item['events']],
             'partial': None if item['history_complete'] else
             f"Showing the latest {len(item['events'])} of {item['event_count']} events.",
-            'editable': can_update(access, item), 'assignee_active': item['assignee'] in staff})
+            'editable': can_update(access, item), 'assignee_active': item['assignee'] in staff,
+            'stage': current_stage(item), 'can_stage': can_stage(access, item),
+            'who': item['participant_id'] or 'Group'})
     about = query.get('about') if query.get('about') in access.individuals else GROUP
-    return {'stages': STAGES, 'intro': INTRO, 'guidance': GUIDANCE, 'limit': NOTE_LIMIT, 'statuses': STATUSES,
+    board = [{'key': key, 'title': STAGE_TITLE[key], 'text': text, 'members': [i for i in items if i['stage'] == key]}
+             for key, text in STAGES]
+    return {'stages': board, 'stage_title': STAGE_TITLE, 'intro': INTRO, 'guidance': GUIDANCE, 'limit': NOTE_LIMIT, 'statuses': STATUSES,
             'filters': {k: v[0] for k, v in FILTERS.items()}, 'show': show, 'items': items,
             'recorder': can_record(access), 'subjects': sorted(access.individuals), 'about': about,
             'people': staff, 'saved': SAVED.get(query.get('saved')),
@@ -142,6 +146,23 @@ def update(data, reader, access, follow_up_id, form):
         if writer is None:
             raise SentraError(NOT_CONFIGURED)
         writer.update(access.email, follow_up_id, status, assignee, note)
+
+
+
+def set_stage(data, reader, access, follow_up_id, form):
+    """Move a visible follow-up to another stage; raises SentraError when nothing was saved."""
+    item = next((i for i in load(reader, access, 'all') if i['follow_up_id'] == follow_up_id), None)
+    if item is None or not can_stage(access, item):
+        raise SentraError('This follow-up cannot be moved from your account.')
+    stage = form.get('stage')
+    if stage not in STAGE_TITLE:
+        raise SentraError('Choose a stage.')
+    note = clean_note(form.get('note') or f'Moved to {STAGE_TITLE[stage]}.')
+    with data.follow_up_writer() as writer:
+        if writer is None:
+            raise SentraError(NOT_CONFIGURED)
+        # Team operators are not organization users: the database checks them through the assignee (022).
+        writer.set_stage(access.email, follow_up_id, stage, note, access.is_team)
 
 
 PAGES = {'follow-ups': follow_ups}

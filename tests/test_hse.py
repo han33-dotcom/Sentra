@@ -651,6 +651,15 @@ class MainAppTests(unittest.TestCase):
         self.assertEqual(reply.status_code, 400)
         self.assertIn('does not currently share individual details', reply.text)
 
+    def test_sites_come_first_in_both_menus(self):
+        self.sign_in('team@example.test')
+        for path in ('/p/sites', '/hse/insights?site=riverside'):
+            text = self.client.get(path).text
+            menu = text[:text.index('</nav>')]
+            links = re.findall(r'href="(/(?:p|hse)/[a-z-]+)"', menu)
+            self.assertEqual(links[1 if links[0] == '/hse/insights' and path.startswith('/hse') else 0], '/p/sites', path)
+            self.assertLess(menu.index('href="/p/sites"'), menu.index('>Wellbeing Insights<'), path)
+
     def test_reports_sit_under_detail_in_both_menus(self):
         self.sign_in('team@example.test')
         for path in ('/p/sites', '/hse/insights?site=riverside'):
